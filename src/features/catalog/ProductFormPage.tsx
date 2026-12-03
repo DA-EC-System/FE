@@ -824,10 +824,17 @@ export function ProductFormPage() {
     const field = columnId as BulkField;
     try {
       if (field === 'minQty') {
-        if (ver.reorderVersion === undefined) return { ok: false, error: 'Chưa đọc được ngưỡng tồn hiện tại, thử lại sau giây lát' };
+        // Dòng ngưỡng tồn còn đang tải (mở trang rồi sửa ngay): chờ lượt tải đang chạy xong rồi lấy version, không báo lỗi
+        let sentReorderVersion = ver.reorderVersion;
+        if (sentReorderVersion === undefined && reorderQuery.isEnabled) {
+          const loaded = await reorderQuery.refetch({ cancelRefetch: false });
+          const row = loaded.data?.items.find((r) => r.variantId === v.id);
+          if (row) sentReorderVersion = row.reorderVersion;
+        }
+        if (sentReorderVersion === undefined) return { ok: false, error: 'Chưa đọc được ngưỡng tồn hiện tại, thử lại sau giây lát' };
         const result = await saveBulkCells.mutateAsync({
           productId: product.id,
-          rows: [{ variantId: v.id, version: ver.version, minQty: value as number | null, reorderVersion: ver.reorderVersion }],
+          rows: [{ variantId: v.id, version: ver.version, minQty: value as number | null, reorderVersion: sentReorderVersion }],
         });
         const failed = result.failed[0];
         if (failed) {
@@ -1380,7 +1387,7 @@ export function ProductFormPage() {
                       rowLabel={(v) => v.sku}
                       getVersion={(v): SkuVersions => ({
                         version: v.version,
-                        // Chưa đọc được dòng của SKU này thì để trống: ô Ngưỡng tồn báo lỗi thay vì gửi null
+                        // Chưa đọc được dòng của SKU này thì để trống: lúc lưu ô Ngưỡng tồn chờ tải xong, vẫn không có thì báo lỗi thay vì gửi null
                         reorderVersion: reorderVersions?.has(v.id) ? reorderVersions.get(v.id) : undefined,
                       })}
                       save={saveSkuCell}
