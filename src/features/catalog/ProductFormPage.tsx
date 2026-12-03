@@ -785,7 +785,7 @@ export function ProductFormPage() {
   const attention = product && !isNew ? attentionItems({ missing, variants: product.variants, rows: listingRows, platformName: platformLabel }) : [];
   const onAttention = (a: AttentionAction) => {
     if (a.kind === 'sku') setSkuFocus({ variantId: a.variantId, field: a.field });
-    else if (a.kind === 'fee') navigate(ROUTES.company.financeConfigs(companyId));
+    else if (a.kind === 'fee') navigate(ROUTES.company.financeConfigs(companyId, { kind: 'fee', shopId: a.shopId }));
     else if (a.kind === 'tab') setTab(a.platform);
     else {
       setTab('commerio');

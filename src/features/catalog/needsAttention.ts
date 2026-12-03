@@ -13,7 +13,7 @@ export type AttentionAction =
   /** Mở ô còn thiếu của SKU trong bảng biến thể (FE#475) */
   | { kind: 'sku'; variantId: string; field?: BulkField }
   /** Trang Cấu hình phí sàn và thuế */
-  | { kind: 'fee' }
+  | { kind: 'fee'; shopId: string | null }
   /** Mở tab của sàn */
   | { kind: 'tab'; platform: string };
 
@@ -65,13 +65,15 @@ export function attentionItems(input: {
     }
   }
   // Gian hàng chưa có cấu hình phí: có giá mà chưa tính được thực nhận, dòng chưa lên sàn (21 §18.6.7, §18.9)
-  const noFee = [...new Set(input.rows.filter((r) => !r.listing && r.price !== null && r.netReceived === null).map((r) => r.shopName))];
+  const noFeeRows = input.rows.filter((r) => !r.listing && r.price !== null && r.netReceived === null);
+  const noFee = [...new Set(noFeeRows.map((r) => r.shopName))];
   if (noFee.length) {
     out.push({
       key: 'fee',
       text: `${noFee.join(', ')} chưa có cấu hình phí sàn: chưa tính được phí, thực nhận nên chưa đăng được`,
       actionLabel: 'Mở Cấu hình phí sàn và thuế',
-      action: { kind: 'fee' },
+      // Mở hộp thêm phí của gian hàng đầu tiên còn thiếu; còn gian hàng khác thì lưu xong mục này tự hết dần
+      action: { kind: 'fee', shopId: noFeeRows[0]?.shopId ?? null },
     });
   }
   // Sàn từ chối hoặc đẩy lỗi: một mục mỗi sàn, nêu lỗi đầu tiên

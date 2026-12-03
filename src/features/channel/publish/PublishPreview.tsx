@@ -250,7 +250,7 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
         <AlertMessage severity="warning" alert>
           {noFeeShops.map((s) => shopDisplayName(s)).join(', ')} chưa có cấu hình phí sàn: chưa tính được phí, thực nhận nên chưa đăng
           được.{' '}
-          <Link to={ROUTES.company.financeConfigs(companyId)} className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to={ROUTES.company.financeConfigs(companyId, { kind: 'fee', shopId: noFeeShops[0]?.id })} className="font-medium text-primary underline-offset-4 hover:underline">
             Mở Cấu hình phí sàn và thuế
           </Link>
         </AlertMessage>

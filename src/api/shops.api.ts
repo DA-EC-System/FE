@@ -9,6 +9,7 @@ import { useCallback, useMemo } from 'react';
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMutation } from './useMutation';
 import { apiClient } from './client';
+import { onboardingKey } from './onboarding.api';
 import { salesKeys } from './sales.api';
 import { syncRunActive } from '@/lib/machines/channel';
 import { useAuthStore } from '@/stores/authStore';
@@ -92,10 +93,15 @@ function useCompanyId(): string {
 }
 
 /** Gian hàng, số SKU đã ghép và SKU sàn liên quan nhau → làm mới cả nhóm */
+/**
+ * Nối, ngắt gian hàng đổi cả tiến độ thiết lập (`GET /onboarding`, bước Kết nối gian hàng): đọc lại cả hai, không thì
+ * wizard giữ bản cũ trong `staleTime` và nút Tiếp còn khoá sau khi uỷ quyền xong
+ */
 function useInvalidateShops() {
   const qc = useQueryClient();
   const companyId = useCompanyId();
-  return () => qc.invalidateQueries({ queryKey: shopKeys.all(companyId) });
+  return () =>
+    Promise.all([qc.invalidateQueries({ queryKey: shopKeys.all(companyId) }), qc.invalidateQueries({ queryKey: onboardingKey(companyId) })]);
 }
 
 export function useShops(options: { enabled?: boolean } = {}) {

@@ -83,6 +83,8 @@ export function WelcomePage() {
   // Chân wizard chừa một ô cho nút của bước thiết lập gian hàng (Tiếp, Hoàn tất); `ownsAction` bật khi bước đang giữ nút
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [ownsAction, setOwnsAction] = useState(false);
+  // Gian hàng vừa thiết lập: hoàn tất xong BE trả các bước gian hàng `ref: null`, wizard vẫn cần id để hiện tiến độ việc nền
+  const [lastShopId, setLastShopId] = useState<string | null>(null);
   const home = ROUTES.company.root(companyId);
 
   if (!companyContext) return null;
@@ -127,6 +129,10 @@ export function WelcomePage() {
   const go = (next: WizardView) => setParams({ step: next });
   const step = steps.find((s) => s.key === view);
   const back = viewBefore(data, view);
+  const liveShopId = steps.find((s) => SHOP_SETUP_KEYS.includes(s.key) && s.ref?.type === 'shop')?.ref?.id ?? null;
+  if (liveShopId && liveShopId !== lastShopId) setLastShopId(liveShopId);
+  // Bước đã xong mà BE không còn trỏ gian hàng: dùng gian hàng vừa thiết lập (bước 6 ở lại hiện tiến độ, FE#468)
+  const setupShopId = step?.ref?.type === 'shop' ? step.ref.id : step?.done ? lastShopId : null;
   /** Xong bước: đọc lại tiến độ rồi sang bước kế (đọc trước để bước kế đã mở được) */
   const advance = async (key: WizardKey) => {
     const fresh = (await onboarding.refetch()).data ?? data;
@@ -187,14 +193,14 @@ export function WelcomePage() {
                 onConnected={() => void advance('connect_shop')}
               />
             )}
-            {SHOP_SETUP_KEYS.includes(step.key) && step.ref?.type !== 'shop' && (
+            {SHOP_SETUP_KEYS.includes(step.key) && !setupShopId && !step.done && (
               <AlertMessage severity="warning">
                 Chưa có gian hàng đang thiết lập. Quay lại bước Kết nối gian hàng để nối một gian hàng, hoặc tải lại trang.
               </AlertMessage>
             )}
-            {step.ref?.type === 'shop' && SHOP_SETUP_KEYS.includes(step.key) && (
+            {setupShopId && SHOP_SETUP_KEYS.includes(step.key) && (
               <ShopSetupWizardStep
-                shopId={step.ref.id}
+                shopId={setupShopId}
                 stepKey={step.key as ShopSetupKey}
                 slot={slot}
                 onAdvance={advance}

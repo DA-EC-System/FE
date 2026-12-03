@@ -17,11 +17,12 @@ import { CONFIG_KINDS, PAYLOAD_FIELDS, PAYLOAD_HINTS, REGIMES, todayVn, validate
 import { shopDisplayName } from '@/features/channel/shopList';
 
 const selectClass = 'h-10 w-full rounded-md border bg-background px-3 text-sm';
-export function FinanceConfigForm({ existing, correction = false, onClose, onSaved }: {
-  existing?: FinanceConfig; correction?: boolean; onClose: () => void; onSaved: (config: FinanceConfig) => void;
+/** `initialKind`, `initialShopId`: chọn sẵn khi mở từ nút sửa lỗi "chưa có cấu hình phí" (chỉ khi thêm mới) */
+export function FinanceConfigForm({ existing, correction = false, initialKind, initialShopId, onClose, onSaved }: {
+  existing?: FinanceConfig; correction?: boolean; initialKind?: ConfigKind; initialShopId?: string; onClose: () => void; onSaved: (config: FinanceConfig) => void;
 }) {
-  const editing = Boolean(existing && !correction); const [kind, setKind] = useState<ConfigKind>(existing?.kind ?? 'fee');
-  const [shopId, setShopId] = useState(existing?.shopId ?? ''); const [effectiveFrom, setFrom] = useState(existing?.effectiveFrom ?? todayVn());
+  const editing = Boolean(existing && !correction); const [kind, setKind] = useState<ConfigKind>(existing?.kind ?? initialKind ?? 'fee');
+  const [shopId, setShopId] = useState(existing?.shopId ?? initialShopId ?? ''); const [effectiveFrom, setFrom] = useState(existing?.effectiveFrom ?? todayVn());
   const [retroactiveFrom, setRetroactiveFrom] = useState(existing?.effectiveFrom ?? todayVn());
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(existing?.payload ?? {}).map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : String(value)])));
   const [errors, setErrors] = useState<Record<string, string>>({}); const [error, setError] = useState('');
