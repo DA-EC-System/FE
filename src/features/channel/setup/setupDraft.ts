@@ -169,7 +169,8 @@ const MISSING_STEP: Record<string, SetupStepKey> = {
 /**
  * Đổi lỗi của `POST /setup` hoặc `PUT /setup/draft { confirm }` thành danh sách chỗ sửa (§18.7.5): 422
  * `errors["decisions.<i>"]` là dòng thứ i của `draft.decisions`, `errors["createGroups.<i>"]` là phần tử thứ i của
- * `draft.createGroups`; 409 `setup_draft_incomplete` kèm `missing` là bước chưa xác nhận.
+ * `draft.createGroups`; 409 `setup_draft_incomplete` kèm `missing` là bước chưa xác nhận; 409 `remote_skus_not_synced` là bước Liên kết
+ * SKU sàn (bản sao SKU sàn chưa tải xong).
  */
 export function setupIssues(
   problem: { code?: string; errors?: Record<string, string>; missing?: string[] } | undefined,
@@ -182,6 +183,10 @@ export function setupIssues(
       const step = MISSING_STEP[m];
       if (step) issues.push({ step, rowKey: null, message: 'Bước này chưa xác nhận. Mở lại rồi bấm Tiếp.' });
     }
+  }
+  // BE đọc SKU sàn từ bản sao, chưa có bản sao thì đã tự xếp lượt tải (§18.7.5): mở bước Liên kết SKU sàn để chờ tải xong
+  if (problem.code === 'remote_skus_not_synced') {
+    issues.push({ step: 'link_skus', rowKey: null, message: 'Commerio đang tải danh sách SKU trên sàn. Mở bước này, chờ tải xong rồi bấm Hoàn tất lại.' });
   }
   for (const [key, message] of Object.entries(problem.errors ?? {})) {
     const dec = /^decisions\.(\d+)/.exec(key);

@@ -183,7 +183,11 @@ export function isTimeout(error: unknown): boolean {
 
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    if (!error.response) return 'Không kết nối được máy chủ. Kiểm tra mạng hoặc VITE_API_BASE_URL.';
+    if (!error.response) {
+      // Hết `timeout` (15 giây) là máy chủ vẫn nhận được nhưng xử lý chậm, không phải mất mạng
+      if (isTimeout(error)) return 'Máy chủ xử lý quá lâu nên trang đã ngừng chờ. Tải lại trang để thử lại; vẫn lỗi thì báo nhóm kỹ thuật.';
+      return 'Không kết nối được máy chủ. Kiểm tra mạng hoặc VITE_API_BASE_URL.';
+    }
     const data = error.response.data as (ProblemDetails & { message?: string }) | string | undefined;
     if (data && typeof data === 'object') {
       if (data.code === 'not_implemented') return notImplementedMessage(data.issue, data.owner);
