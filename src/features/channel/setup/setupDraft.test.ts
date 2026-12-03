@@ -169,6 +169,12 @@ describe('bước 6: lỗi hoàn tất, tóm tắt', () => {
     expect(setupIssues(undefined, d)).toEqual([]);
   });
 
+  it('409 remote_skus_not_synced chỉ về bước Liên kết SKU sàn', () => {
+    expect(setupIssues({ code: 'remote_skus_not_synced' }, d)).toEqual([
+      { step: 'link_skus', rowKey: null, message: 'Commerio đang tải danh sách SKU trên sàn. Mở bước này, chờ tải xong rồi bấm Hoàn tất lại.' },
+    ]);
+  });
+
   it('đếm việc sẽ làm', () => {
     expect(finishSummary(d)).toEqual({ productsToCreate: 1, skusToCreate: 1, skusToLink: 2, unmanaged: 1 });
     expect(finishSummary(null)).toEqual({ productsToCreate: 0, skusToCreate: 0, skusToLink: 0, unmanaged: 0 });

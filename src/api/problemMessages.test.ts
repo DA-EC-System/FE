@@ -323,3 +323,15 @@ describe('báo sàn, in vận đơn (commerio-backend#239, FE#338)', () => {
     expect(problemMessage(loi({ code: 'document_not_supported', platformCode: '50008' }))).toContain('tự giao (SOF)');
   });
 });
+
+describe('không có phản hồi từ máy chủ', () => {
+  it('hết thời gian chờ (axios timeout) báo máy chủ xử lý lâu, không phải mất mạng', () => {
+    expect(getErrorMessage(new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED'))).toBe(
+      'Máy chủ xử lý quá lâu nên trang đã ngừng chờ. Tải lại trang để thử lại; vẫn lỗi thì báo nhóm kỹ thuật.',
+    );
+  });
+
+  it('lỗi mạng vẫn báo không kết nối được', () => {
+    expect(getErrorMessage(new AxiosError('Network Error', 'ERR_NETWORK'))).toBe('Không kết nối được máy chủ. Kiểm tra mạng hoặc VITE_API_BASE_URL.');
+  });
+});
