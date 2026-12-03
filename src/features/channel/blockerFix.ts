@@ -69,7 +69,11 @@ export function blockerFix(target: BlockerTarget | null | undefined, ctx: Blocke
       return platform ? onTab('Sửa thuộc tính biến thể', platformSectionId(platform, 'attrs')) : null;
     case 'shop':
       return target.field === 'fee_config'
-        ? { label: 'Cài phí sàn', to: ROUTES.company.financeConfigs(companyId), perm: 'finance' }
+        ? {
+            label: 'Cài phí sàn',
+            to: ROUTES.company.financeConfigs(companyId, { kind: 'fee', shopId: ctx.shopId }),
+            perm: 'finance',
+          }
         : platform
           ? onTab('Đổi category', platformFieldId(platform, 'category'))
           : null;

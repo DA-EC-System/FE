@@ -361,7 +361,13 @@ export function ShopListPage() {
                     <MenuItem
                       label="Phí sàn & thuế"
                       reason={s.status === 'disconnected' ? 'Đã ngắt kết nối' : null}
-                      onSelect={() => navigate(ROUTES.company.financeConfigs(companyId))}
+                      onSelect={() =>
+                        navigate(
+                          s.feeConfigVersion == null
+                            ? ROUTES.company.financeConfigs(companyId, { kind: 'fee', shopId: s.id })
+                            : ROUTES.company.financeConfigs(companyId, undefined, { kind: 'fee', shopId: s.id }),
+                        )
+                      }
                     />
                   )}
                   {((canDisconnect && s.status !== 'disconnected') ||

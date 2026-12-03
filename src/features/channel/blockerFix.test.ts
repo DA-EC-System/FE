@@ -32,7 +32,8 @@ describe('blockerFix: nút tới chỗ sửa theo target (FE#462)', () => {
 
   it('gian hàng và listing', () => {
     const fee = blockerFix({ kind: 'shop', field: 'fee_config' }, ctx)!;
-    expect(fee).toEqual({ label: 'Cài phí sàn', to: '/c/c1/finance/configs', perm: 'finance' });
+    expect(fee).toEqual({ label: 'Cài phí sàn', to: '/c/c1/finance/configs?new=fee&newShop=s1', perm: 'finance' });
+    expect(blockerFix({ kind: 'shop', field: 'fee_config' }, { ...ctx, shopId: null })!.to).toBe('/c/c1/finance/configs?new=fee');
     expect(canUseFix(fee, { product: true, finance: false })).toBe(false);
     expect(blockerFix({ kind: 'listing', listingId: null }, ctx)).toEqual({
       label: 'Xem ở gian hàng',
