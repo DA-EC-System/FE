@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { DataTable } from '@/components/common/DataTable';
@@ -23,7 +23,15 @@ import { shopDisplayName, maybeShopName } from '@/features/channel/shopList';
 
 export function FinanceConfigsPage() {
   const { companyContext } = useAuth(); const companyId = companyContext?.companyId ?? ''; const can = useCan();
-  const f = useUrlFilters([25, 50, 100]); const navigate = useNavigate(); const [creating, setCreating] = useState(false);
+  const f = useUrlFilters([25, 50, 100]); const navigate = useNavigate(); const [, setParams] = useSearchParams();
+  // `?new=fee&newShop=<id>`: mở sẵn hộp thêm phiên bản từ nút sửa lỗi "chưa có cấu hình phí" (CLAUDE.md "Lỗi phải chỉ chỗ sửa")
+  const newKind = f.params.get('new') === 'fee' && can(P.financeConfigManage) ? ('fee' as const) : undefined;
+  const newShopId = f.params.get('newShop') ?? undefined;
+  const [creating, setCreating] = useState(Boolean(newKind));
+  const closeCreate = () => {
+    setCreating(false);
+    if (f.params.has('new')) setParams((p) => { p.delete('new'); p.delete('newShop'); return p; }, { replace: true });
+  };
   const kind = f.params.get('kind') ?? ''; const status = f.params.get('status') ?? ''; const shopId = f.params.get('shopId') ?? '';
   const query = useFinanceConfigs({ page: f.page, pageSize: f.pageSize, kind: kind || undefined, status: status || undefined, shopId: shopId || undefined });
   const shops = useShops({ enabled: can(P.shopView) });
@@ -44,6 +52,6 @@ export function FinanceConfigsPage() {
           { header: 'Người lập', cell: ({ row }) => row.original.createdBy?.name ?? '—' },
           { header: 'Bản điều chỉnh hồi tố', cell: ({ row }) => row.original.isCorrection ? `Hồi tố từ ${formatDate(row.original.retroactiveFrom)}` : '—' },
         ]} /></Card>
-    {creating && <FinanceConfigForm onClose={() => setCreating(false)} onSaved={(c) => navigate(ROUTES.company.financeConfig(companyId, c.id))} />}
+    {creating && <FinanceConfigForm initialKind={newKind} initialShopId={newShopId} onClose={closeCreate} onSaved={(c) => navigate(ROUTES.company.financeConfig(companyId, c.id))} />}
   </div>;
 }

@@ -108,7 +108,12 @@ export const ROUTES = {
     packScan: (companyId: string, id: string) => `/c/${companyId}/fulfillment/packages/${id}/pack`,
     ledger: (companyId: string, tab?: 'profit') =>
       tab ? `/c/${companyId}/finance/ledger?tab=${tab}` : `/c/${companyId}/finance/ledger`,
-    financeConfigs: (companyId: string) => `/c/${companyId}/finance/configs`,
+    /** `add`: mở sẵn hộp Thêm phiên bản, chọn sẵn loại và gian hàng (nút sửa của lỗi "chưa có cấu hình phí") */
+    financeConfigs: (companyId: string, add?: { kind: 'fee'; shopId?: string | null }) => {
+      if (!add) return `/c/${companyId}/finance/configs`;
+      const q = new URLSearchParams({ new: add.kind, ...(add.shopId ? { newShop: add.shopId } : {}) });
+      return `/c/${companyId}/finance/configs?${q}`;
+    },
     financeConfig: (companyId: string, id: string) => `/c/${companyId}/finance/configs/${id}`,
     settlements: (companyId: string, tab?: 'discrepancies') =>
       tab ? `/c/${companyId}/finance/settlements?tab=${tab}` : `/c/${companyId}/finance/settlements`,

@@ -17,6 +17,7 @@ describe('groupsOf: sự kiện → nhóm query làm mới (Documents/21 §13.2)
   it('tồn, nhập hàng giữ như cũ', () => {
     expect(groupsOf('inventory.below_threshold')).toEqual(['inventory', 'tasks', 'onboarding']);
     expect(groupsOf('purchasing.request_submitted')).toEqual(['purchasing', 'tasks', 'onboarding']);
+    expect(groupsOf('platform.onboarding_completed')).toEqual(['onboarding']);
   });
 
   it('sự kiện đã bỏ hoặc chưa biết thì không làm mới gì', () => {

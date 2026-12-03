@@ -29,6 +29,8 @@ const GROUPS: [prefix: string, groups: string[]][] = [
   ['channel.listing_', ['shops']],
   ['inventory.', ['inventory', 'tasks', 'onboarding']],
   ['purchasing.', ['purchasing', 'tasks', 'onboarding']],
+  // platform.onboarding_completed: CEO vừa hoàn tất thiết lập, máy người khác tắt dải "Công ty đang thiết lập" (Documents/21 §13.2)
+  ['platform.onboarding_', ['onboarding']],
 ];
 
 /** Mọi nhóm ở trên: nối lại sau khi mất kết nối thì làm mới một lần (T14) */

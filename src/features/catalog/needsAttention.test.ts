@@ -63,6 +63,8 @@ describe('attentionItems (hộp Cần xử lý, chốt v2 câu 7)', () => {
     });
     expect(items.map((i) => i.action.kind)).toEqual(['fee', 'tab']);
     expect(items[0]!.text).toBe('Shop A chưa có cấu hình phí sàn: chưa tính được phí, thực nhận nên chưa đăng được');
+    // Nút mở hộp thêm phí đúng gian hàng còn thiếu
+    expect(items[0]!.action).toEqual({ kind: 'fee', shopId: row({}).shopId });
     expect(items[1]!.text).toBe('Sàn Một: Shop B chưa nhận Đen / M: "Ảnh chính phải nền trắng" (và 1 SKU khác)');
   });
 });
