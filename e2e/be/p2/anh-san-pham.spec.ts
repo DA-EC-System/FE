@@ -159,7 +159,7 @@ test('đổi thứ tự: đưa ảnh 2 lên trước thì ảnh đó thành ản
 
   await page.reload();
   await expect(anh().first()).toHaveAttribute('data-image-id', hai!.fileId);
-  await expect(anh().first().getByText('Đại diện', { exact: true })).toBeVisible();
+  await expect(anh().first().getByText('Ảnh bìa', { exact: true })).toBeVisible();
 });
 
 test('danh sách sản phẩm hiện ảnh đại diện', async () => {
