@@ -66,6 +66,7 @@ export const ORDER_FLAGS: Record<OrderFlag, { label: string; variant: BadgeVaria
   cancelling: { label: 'Đang huỷ', variant: 'warning' },
   platform_cancelled: { label: 'Sàn đã huỷ', variant: 'warning' },
   due_soon: { label: 'Sắp trễ hạn', variant: 'warning' },
+  overdue: { label: 'Đã trễ hạn bàn giao', variant: 'destructive' },
   return_requested: { label: 'Yêu cầu trả hàng', variant: 'warning' },
   payment_mismatch: { label: 'Chênh lệch', variant: 'destructive' },
   cod_mismatch: { label: 'Chênh lệch COD', variant: 'destructive' },
@@ -141,11 +142,11 @@ export function orderCancelledBy(order: {
 }
 
 /**
- * Đơn đã qua hạn bàn giao mà còn kiện chưa rời kho (FE#252): BE bật `due_soon` cả khi đã quá hạn,
- * FE tách ra "Đã trễ hạn bàn giao" theo `shipBy`
+ * Mức hạn bàn giao của đơn đọc thẳng từ cờ BE (FE#444, Documents/21 §19.1): `overdue` khi còn kiện chưa
+ * bàn giao mà đã qua `shipBy`, `due_soon` khi còn ≤ 25% thời gian; BE không gửi hai cờ cùng lúc
  */
-export const isOverdue = (o: { flags: readonly string[]; shipBy: string | null }, now: number = Date.now()): boolean =>
-  o.flags.includes('due_soon') && Boolean(o.shipBy) && new Date(o.shipBy!).getTime() < now;
+export const shipByTone = (flags: readonly string[]): 'overdue' | 'due_soon' | null =>
+  flags.includes('overdue') ? 'overdue' : flags.includes('due_soon') ? 'due_soon' : null;
 
 export const SOURCE_LABELS: Record<OrderSource, string> = {
   manual: 'Tạo thủ công',

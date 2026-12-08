@@ -4,7 +4,9 @@ import {
   sourceLabel,
   cancelledAmountOf,
   completionBlockerText,
-  isOverdue,
+  FILTERABLE_ORDER_FLAGS,
+  ORDER_FLAGS,
+  shipByTone,
   orderCancelledBy,
   initiatorLabel,
   lineCancelEvents,
@@ -151,11 +153,17 @@ describe('chi tiết đơn: lý do chưa hoàn tất, người huỷ, trễ hạ
     expect(orderCancelledBy({ status: 'processing', statusHistory: h(null, 'system') })).toBeNull();
   });
 
-  it('trễ hạn: có cờ Sắp trễ hạn và hạn gửi đã qua', () => {
-    const now = Date.parse('2026-11-19T00:00:00Z');
-    expect(isOverdue({ flags: ['due_soon'], shipBy: '2026-11-07T00:00:00Z' }, now)).toBe(true);
-    expect(isOverdue({ flags: ['due_soon'], shipBy: '2026-11-19T12:00:00Z' }, now)).toBe(false);
-    expect(isOverdue({ flags: [], shipBy: '2026-11-07T00:00:00Z' }, now)).toBe(false);
+  it('hạn bàn giao: đọc thẳng cờ overdue, due_soon của BE, không tự suy từ shipBy (FE#444)', () => {
+    expect(shipByTone(['overdue'])).toBe('overdue');
+    expect(shipByTone(['due_soon'])).toBe('due_soon');
+    expect(shipByTone(['needs_attention'])).toBeNull();
+    // Đơn đã gửi lệnh huỷ vẫn mang cờ hạn (commerio-backend#546)
+    expect(shipByTone(['cancelling', 'overdue'])).toBe('overdue');
+  });
+
+  it('cờ Trễ hạn có nhãn và lọc được ở danh sách đơn (FE#444)', () => {
+    expect(ORDER_FLAGS.overdue).toEqual({ label: 'Đã trễ hạn bàn giao', variant: 'destructive' });
+    expect(FILTERABLE_ORDER_FLAGS).toContain('overdue');
   });
 });
 
