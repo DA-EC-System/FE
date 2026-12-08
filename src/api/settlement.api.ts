@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMutation } from './useMutation';
 import { apiClient } from './client';
+import { invalidateCompanyData } from './tasks.api';
 import { useAuthStore } from '@/stores/authStore';
 import type { PageResult } from './types';
 import type { MatchStatus, SettlementLine, SettlementStatement } from '@/types/settlement';
@@ -85,7 +86,7 @@ export function useSettlementLines(params: LineListParams, enabled = true) {
 export function useInvalidateSettlement() {
   const qc = useQueryClient();
   const companyId = useCompanyId();
-  return () => qc.invalidateQueries({ queryKey: ['company', companyId] });
+  return () => invalidateCompanyData(qc, companyId);
 }
 
 /** Chạy nền: 202 là đã nhận, kết quả có sau (§12.6). BE chưa có route này (#30 phần 2) */

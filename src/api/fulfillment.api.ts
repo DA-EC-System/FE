@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMutation } from './useMutation';
 import { apiClient } from './client';
+import { invalidateCompanyData } from './tasks.api';
 import { blobErrorToJson, saveBlob } from './report.api';
 import { useAuthStore } from '@/stores/authStore';
 import type { CancelOrderResult, CancelReasonList, CancelRequestDecision, Order } from '@/types/sales';
@@ -49,7 +50,7 @@ function useCompanyId(): string {
 function useInvalidateCompany() {
   const qc = useQueryClient();
   const companyId = useCompanyId();
-  return () => qc.invalidateQueries({ queryKey: ['company', companyId] });
+  return () => invalidateCompanyData(qc, companyId);
 }
 
 export function usePackageQueue(params: PackageQueueParams) {

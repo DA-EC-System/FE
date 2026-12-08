@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMutation } from './useMutation';
 import { apiClient } from './client';
+import { invalidateCompanyData } from './tasks.api';
 import { useAuthStore } from '@/stores/authStore';
 import type { PageResult } from './types';
 import type { OrderPayment, OrderPaymentDetail, OrderPaymentPage, SettlementLedgerLine, SettlementRun } from '@/types/settlement';
@@ -16,7 +17,7 @@ export function useFinanceWrite<T, I>(method: 'post' | 'put', path: string) {
   const companyId = useAuthStore((s) => s.companyContext?.companyId ?? '');
   const qc = useQueryClient();
   return useMutation({ mutationFn: async (input: I) => (await apiClient[method]<T>(path, input)).data,
-    onSettled: () => qc.invalidateQueries({ queryKey: ['company', companyId] }) });
+    onSettled: () => invalidateCompanyData(qc, companyId) });
 }
 export const useOrderPayments = (params: Record<string, unknown>) => useFinanceList<OrderPaymentPage>('/finance/payments', params);
 export const useOrderPayment = (id: string) => useFinanceList<OrderPaymentDetail>(`/finance/payments/${id}`, {}, Boolean(id));

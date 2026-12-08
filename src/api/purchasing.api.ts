@@ -6,6 +6,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMutation } from './useMutation';
 import { apiClient } from './client';
+import { refreshTasksInBackground } from './tasks.api';
 import type { PageResult } from './types';
 import { inventoryKeys } from './inventory.api';
 import { useAuthStore } from '@/stores/authStore';
@@ -66,12 +67,13 @@ function useCompanyId(): string {
 function useInvalidatePurchasing() {
   const qc = useQueryClient();
   const companyId = useCompanyId();
-  return () =>
-    Promise.all([
+  return () => {
+    refreshTasksInBackground(qc, companyId);
+    return Promise.all([
       qc.invalidateQueries({ queryKey: purchasingKeys.all(companyId) }),
       qc.invalidateQueries({ queryKey: inventoryKeys.all(companyId) }),
-      qc.invalidateQueries({ queryKey: ['company', companyId, 'tasks'] }),
     ]);
+  };
 }
 
 // ---------- Nhà cung cấp ----------
@@ -309,6 +311,8 @@ export function useSupplierReturn(id: string | undefined) {
 }
 
 export function useSaveSupplierReturn() {
+  const qc = useQueryClient();
+  const companyId = useCompanyId();
   const invalidate = useInvalidatePurchasing();
   return useMutation({
     mutationFn: async ({ id, ...body }: SupplierReturnInput & { id?: string }) => {
@@ -317,18 +321,28 @@ export function useSaveSupplierReturn() {
         : await apiClient.post<SupplierReturn>('/purchasing/supplier-returns', body);
       return data;
     },
-    onSuccess: invalidate,
+    // Trang đọc trạng thái từ query của phiếu: ghi bản server trả vào cache để đổi ngay, không chờ tải lại
+    onSuccess: (data) => {
+      qc.setQueryData(purchasingKeys.return(companyId, data.id), data);
+      return invalidate();
+    },
   });
 }
 
 export function useSupplierReturnAction() {
+  const qc = useQueryClient();
+  const companyId = useCompanyId();
   const invalidate = useInvalidatePurchasing();
   return useMutation({
     mutationFn: async ({ id, action, ...body }: SupplierReturnActionInput & { id: string; action: SupplierReturnAction }) => {
       const { data } = await apiClient.post<SupplierReturn>(`/purchasing/supplier-returns/${id}/${action}`, body);
       return data;
     },
-    onSuccess: invalidate,
+    // Trang đọc trạng thái từ query của phiếu: ghi bản server trả vào cache để đổi ngay, không chờ tải lại
+    onSuccess: (data) => {
+      qc.setQueryData(purchasingKeys.return(companyId, data.id), data);
+      return invalidate();
+    },
   });
 }
 
