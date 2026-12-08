@@ -163,6 +163,11 @@ export interface StockDocLine {
   locked?: number;
   /** Giá vốn lúc ghi sổ (giá nhập với phiếu nhận); null khi chưa ghi sổ hoặc không có quyền */
   unitCost: number | null;
+  /**
+   * Kiểm kê đầu kỳ: dòng đã lưu có số đếm > 0 mà chưa có giá vốn đầu kỳ; trả cho mọi người xem, không lộ giá
+   * (Documents/21 mục 15.2); phiếu khác luôn false
+   */
+  costMissing: boolean;
 }
 
 export interface DocRef {

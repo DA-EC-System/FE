@@ -65,7 +65,11 @@ import {
   formatDelta,
   formatQty,
   missingOpeningCosts,
+  OPENING_COST_OWNERS,
   OPENING_COST_REQUIRED,
+  openingCostBlockedMessage,
+  openingCostErrorCount,
+  openingCostMissingCount,
   toLineInputs,
   type DocFormInput,
   type DocFormOutput,
@@ -358,6 +362,8 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   };
 
   const missingCosts = costEditable ? missingOpeningCosts(lines) : [];
+  // Không xem được giá vốn: khoá trước Gửi duyệt, Ghi sổ theo cờ của BE trên dòng đã lưu; 422 vẫn là chốt cuối
+  const blindMissing = isOpening && editable && !withCost && doc ? openingCostMissingCount(doc.lines) : 0;
 
   /** "Tới dòng đầu tiên thiếu giá": bỏ lọc, mở trang có dòng, đưa con trỏ vào ô giá vốn */
   const goFirstMissingCost = (missingRows = missingCosts) => {
@@ -422,6 +428,12 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
         setError('note', { message });
         placed++;
       }
+    }
+    // Không xem được giá vốn nên không có ô để sửa: chỉ ra ai điền được, thay câu lỗi chung
+    const costErrors = isOpening && !withCost ? openingCostErrorCount(fieldErrors) : 0;
+    if (costErrors > 0) {
+      setNotice({ severity: 'error', msg: openingCostBlockedMessage(costErrors) });
+      return;
     }
     if (problem?.code === 'stock_insufficient') {
       toast.warning(`${placed || 'Có'} dòng vượt số hàng hiện có, phiếu chưa đổi trạng thái. Sửa số lượng rồi thử lại.`);
@@ -662,6 +674,9 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
                   // Kiểm kê còn ô trống: BE cũng chặn 422 (commerio-backend#575), báo trước tại nút
                   (isStocktake && editable && counts.empty > 0 && (t.action === 'submit' || t.action === 'post')
                     ? `Còn ${counts.empty} dòng chưa nhập số đếm. Đếm không thấy thì ghi 0.`
+                    : undefined) ||
+                  (blindMissing > 0 && (t.action === 'submit' || t.action === 'post')
+                    ? openingCostBlockedMessage(blindMissing)
                     : undefined)
                 }
                 disabled={busy}
@@ -877,6 +892,15 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
             </div>
           )}
 
+          {isOpening && editable && !withCost && (
+            <AlertMessage severity="info" className="mb-3">
+              <span data-testid="opening-cost-owner">
+                Giá vốn đầu kỳ do {OPENING_COST_OWNERS} điền (vai trò xem được giá vốn). Bạn vẫn đếm và lưu nháp được; dòng đếm được hàng
+                mà chưa có giá vốn đầu kỳ thì phiếu chưa gửi duyệt được.
+                {blindMissing > 0 && ` Hiện còn ${formatQty(blindMissing)} dòng thiếu giá vốn đầu kỳ.`}
+              </span>
+            </AlertMessage>
+          )}
           {costAlert && missingCosts.length > 0 && (
             <AlertMessage severity="error" className="mb-3">
               <div className="grid justify-items-start gap-2" data-testid="opening-cost-alert">

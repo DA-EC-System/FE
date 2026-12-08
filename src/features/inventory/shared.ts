@@ -91,6 +91,24 @@ const openingCost = z
 /** Câu lỗi của ô giá vốn đầu kỳ còn trống trên dòng đếm > 0 */
 export const OPENING_COST_REQUIRED = 'Nhập giá vốn đầu kỳ';
 
+/** Người nhập được giá vốn đầu kỳ: vai trò có quyền xem giá vốn (`inventory.cost.view`) */
+export const OPENING_COST_OWNERS = 'CEO hoặc Nhân viên kho';
+
+/** Số dòng thiếu giá vốn đầu kỳ theo cờ `costMissing` của BE (dòng đã lưu) */
+export const openingCostMissingCount = (lines: readonly { costMissing?: boolean }[]): number =>
+  lines.filter((l) => l.costMissing).length;
+
+/** Số dòng thiếu giá vốn đầu kỳ trong lỗi 422 của BE (`errors["lines.<i>.unitCost"]`, Documents/21 mục 15.2) */
+export const openingCostErrorCount = (errors: Record<string, string>): number =>
+  Object.keys(errors).filter((path) => /^lines\.\d+\.unitCost$/.test(path)).length;
+
+/**
+ * Câu báo khi người không xem được giá vốn gửi duyệt phiếu đầu kỳ còn thiếu giá: họ không có ô để sửa, nên chỉ ra ai
+ * điền được (Thành chọn 08/12/2026, phương án a)
+ */
+export const openingCostBlockedMessage = (count: number): string =>
+  `Chưa gửi duyệt được: ${count} dòng đếm được hàng còn thiếu giá vốn đầu kỳ. Cần ${OPENING_COST_OWNERS} điền giá vốn đầu kỳ cho các dòng này rồi gửi duyệt lại.`;
+
 /**
  * Dòng phiếu đầu kỳ đếm > 0 mà ô giá vốn trống (luật của BE `missingOpeningCosts`). Dòng không có ô (vắng) bỏ qua:
  * người không xem được giá vốn không nhập ở đây, BE vẫn chặn khi gửi duyệt.

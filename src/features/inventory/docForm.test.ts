@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { docFormSchema, draftNumber, emptyLine, missingOpeningCosts, toLineInputs } from './shared';
+import {
+  docFormSchema,
+  draftNumber,
+  emptyLine,
+  missingOpeningCosts,
+  openingCostBlockedMessage,
+  openingCostErrorCount,
+  openingCostMissingCount,
+  toLineInputs,
+} from './shared';
 
 const form = (counted: string, extra: Partial<ReturnType<typeof emptyLine>> = {}) => ({
   area: 'stock' as const,
@@ -99,5 +108,32 @@ describe('missingOpeningCosts: dòng đếm > 0 thiếu giá vốn đầu kỳ',
 
   it('ô sai dạng không tính là thiếu (để zod báo lỗi dạng)', () => {
     expect(missingOpeningCosts([{ counted: '3', unitCost: 'abc' }])).toEqual([]);
+  });
+});
+
+describe('phiếu đầu kỳ, người không xem được giá vốn (Thành chọn 08/12/2026)', () => {
+  it('đếm số dòng thiếu giá vốn trong lỗi 422 của BE, bỏ lỗi ô khác', () => {
+    expect(
+      openingCostErrorCount({
+        'lines.0.unitCost': 'Nhập giá vốn đầu kỳ',
+        'lines.12.unitCost': 'Nhập giá vốn đầu kỳ',
+        'lines.3.counted': 'Thực tế là số nguyên',
+        lines: 'Còn dòng chưa đếm',
+      }),
+    ).toBe(2);
+    expect(openingCostErrorCount({})).toBe(0);
+  });
+
+  it('câu báo nói số dòng và ai điền được giá vốn', () => {
+    const msg = openingCostBlockedMessage(3);
+    expect(msg).toContain('3 dòng');
+    expect(msg).toContain('CEO hoặc Nhân viên kho');
+  });
+});
+
+describe('openingCostMissingCount: cờ costMissing của BE (Thành chốt 08/12/2026)', () => {
+  it('đếm dòng có cờ, bỏ dòng không có cờ hoặc cờ false', () => {
+    expect(openingCostMissingCount([{ costMissing: true }, { costMissing: false }, {}, { costMissing: true }])).toBe(2);
+    expect(openingCostMissingCount([])).toBe(0);
   });
 });
