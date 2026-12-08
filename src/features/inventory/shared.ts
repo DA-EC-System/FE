@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { StatusMeta } from '@/components/common/StatusBadge';
+import { formatMoneyInput, parseMoney } from '@/utils/price';
 import type {
   RejectDecision,
   StockArea,
@@ -63,6 +64,44 @@ const optionalQty = (label: string) =>
   });
 const isInspection = (type: StockDocType) => type === 'return_inspection';
 
+/** Trần giá vốn đầu kỳ, như BE (`DocLineInput.unitCost`) */
+export const MAX_OPENING_COST = 1_000_000_000_000;
+
+/**
+ * Giá vốn đầu kỳ (Documents/21 mục 15.2): ô vắng (phiếu khác, không có quyền xem giá vốn) là không gửi, BE giữ giá
+ * đang lưu; ô trống là xoá (null), lưu nháp được; bắt buộc khi gửi duyệt do `missingOpeningCosts` và BE kiểm.
+ */
+const openingCost = z
+  .string()
+  .optional()
+  .transform((raw, ctx): number | null | undefined => {
+    if (raw === undefined) return undefined;
+    const parsed = parseMoney(raw);
+    if (!parsed.ok) {
+      ctx.addIssue({ code: 'custom', message: parsed.error });
+      return z.NEVER;
+    }
+    if (parsed.value !== null && parsed.value > MAX_OPENING_COST) {
+      ctx.addIssue({ code: 'custom', message: `Giá vốn tối đa ${formatMoneyInput(MAX_OPENING_COST)} đồng` });
+      return z.NEVER;
+    }
+    return parsed.value;
+  });
+
+/** Câu lỗi của ô giá vốn đầu kỳ còn trống trên dòng đếm > 0 */
+export const OPENING_COST_REQUIRED = 'Nhập giá vốn đầu kỳ';
+
+/**
+ * Dòng phiếu đầu kỳ đếm > 0 mà ô giá vốn trống (luật của BE `missingOpeningCosts`). Dòng không có ô (vắng) bỏ qua:
+ * người không xem được giá vốn không nhập ở đây, BE vẫn chặn khi gửi duyệt.
+ */
+export const missingOpeningCosts = (lines: Pick<DocLineDraft, 'counted' | 'unitCost'>[]): number[] =>
+  lines.flatMap((l, i) => {
+    if (l.unitCost === undefined || (draftNumber(l.counted) ?? 0) <= 0) return [];
+    const parsed = parseMoney(l.unitCost);
+    return parsed.ok && parsed.value === null ? [i] : [];
+  });
+
 export const docLineSchema = (type: StockDocType) =>
   z
     .object({
@@ -72,6 +111,7 @@ export const docLineSchema = (type: StockDocType) =>
       counted: type === 'stocktake' ? optionalQty('Thực tế') : blank,
       platformStock: z.number().nullable().optional(),
       countSource: z.enum(['manual', 'platform']).nullable().optional(),
+      unitCost: type === 'stocktake' ? openingCost : z.unknown().transform((): undefined => undefined),
       scanned: isInspection(type) ? qtyText(0, MAX_QTY, 'Đã quét') : blank,
       resell: isInspection(type) ? qtyText(0, MAX_QTY, 'Bán lại') : blank,
       damaged: isInspection(type) ? qtyText(0, MAX_QTY, 'Hỏng') : blank,
@@ -119,6 +159,8 @@ export interface DocLineDraft {
   /** Kiểm kê đầu kỳ: tồn trên sàn, nguồn số đếm (FE#468) */
   platformStock?: number | null;
   countSource?: 'manual' | 'platform' | null;
+  /** Kiểm kê đầu kỳ, người xem được giá vốn: ô giá vốn đầu kỳ (chữ, "1.500.000"); vắng thì không gửi */
+  unitCost?: string;
   /** Kiểm hàng về: số dự kiến; 0 là dòng sai mẫu */
   expected?: number;
   quantity: string;
@@ -153,6 +195,7 @@ export const toLineInputs = (values: DocFormOutput): StockDocLineInput[] =>
     for (const key of ['quantity', 'counted', 'scanned', 'resell', 'damaged', 'toSupplier'] as const) {
       if (l[key] !== undefined) line[key] = l[key];
     }
+    if (l.unitCost !== undefined) line.unitCost = l.unitCost;
     if (l.counted !== undefined) {
       line.countSource = l.countSource === 'platform' && l.counted === l.platformStock ? 'platform' : 'manual';
     }

@@ -110,6 +110,12 @@ function ProfitTotalsBar({ totals, note }: { totals: ProfitTotals | undefined; n
           Lợi nhuận sau phí sàn <Money value={totals.gross} className="font-semibold" />
         </span>
       )}
+      {totals.gross !== null && totals.grossSettled != null && totals.grossEstimated != null && (
+        <span className="text-muted-foreground" data-testid="profit-split">
+          trong đó Đã quyết toán <Money value={totals.grossSettled} className="text-foreground" /> · Ước tính{' '}
+          <Money value={totals.grossEstimated} className="text-foreground" />
+        </span>
+      )}
       {note && <span className="text-xs text-muted-foreground">{note}</span>}
     </div>
   );

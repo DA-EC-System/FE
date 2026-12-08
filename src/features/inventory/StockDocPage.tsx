@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useFieldArray, useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ArrowLeft, ChevronLeft, ChevronRight, ListRestart, Loader2, Save, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AlertMessage } from '@/components/common/AlertMessage';
+import { MoneyInput } from '@/components/common/MoneyInput';
 import { ActionButton } from '@/components/common/ActionButton';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { LifecycleSteps } from '@/components/common/LifecycleSteps';
@@ -40,6 +41,7 @@ import { adjustmentMachine, isShipmentDoc, stockDocMachine, type StockDocRecord 
 import { ROUTES } from '@/router/routes';
 import { PERMISSIONS } from '@/utils/permissions';
 import { formatCurrency, formatDateTime } from '@/utils/format';
+import { formatMoneyInput } from '@/utils/price';
 import { cn } from '@/lib/utils';
 import type {
   DocRef,
@@ -62,6 +64,8 @@ import {
   emptyLine,
   formatDelta,
   formatQty,
+  missingOpeningCosts,
+  OPENING_COST_REQUIRED,
   toLineInputs,
   type DocFormInput,
   type DocFormOutput,
@@ -92,7 +96,8 @@ const SHEET_FILTERS: { key: SheetFilter; label: string }[] = [
 const MANUAL_TYPES: ManualStockDocType[] = ['stocktake', 'write_off', 'to_quarantine'];
 const str = (n: number | null | undefined) => (n === undefined || n === null ? '' : String(n));
 
-const toForm = (doc: StockDoc): DocFormInput => ({
+/** `withCost`: phiếu kiểm kê đầu kỳ, người xem được giá vốn: có ô giá vốn đầu kỳ (Documents/21 mục 15.2) */
+const toForm = (doc: StockDoc, withCost = false): DocFormInput => ({
   area: doc.area ?? 'stock',
   note: doc.note,
   lines: doc.lines.map((l) =>
@@ -113,6 +118,7 @@ const toForm = (doc: StockDoc): DocFormInput => ({
       resell: str(l.resell),
       damaged: str(l.damaged),
       toSupplier: str(l.toSupplier),
+      unitCost: withCost ? formatMoneyInput(l.unitCost) : undefined,
     }),
   ),
 });
@@ -190,7 +196,9 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   const isNew = docId === 'new';
   const { companyContext } = useAuth();
   const companyId = companyContext?.companyId ?? '';
-  const canManage = useCan()(PERMISSIONS.stockDocManage);
+  const can = useCan();
+  const canManage = can(PERMISSIONS.stockDocManage);
+  const canCost = can(PERMISSIONS.costView);
   const actor = useTransitionActor();
 
   const docQuery = useStockDoc(isNew ? undefined : docId);
@@ -206,6 +214,9 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   const isInspection = type === 'return_inspection';
   const hasQuantity = type === 'write_off' || type === 'to_quarantine';
   const editable = canManage && (isNew || (doc?.status === 'draft' && !isShipmentDoc(type)));
+  // Phiếu đầu kỳ: giá vốn đầu kỳ bắt buộc khi đếm > 0 (Documents/25 mục 7.1, 21 mục 15.2); cần quyền xem giá vốn
+  const withCost = isOpening && canCost;
+  const costEditable = editable && withCost;
 
   const createMut = useCreateStockDoc();
   const updateMut = useUpdateStockDoc();
@@ -222,6 +233,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     handleSubmit,
     reset,
     setError,
+    clearErrors,
     setValue,
     getValues,
     formState: { errors, isDirty },
@@ -249,18 +261,21 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   const [focusRow, setFocusRow] = useState<number | null>(null);
   // Báo số dòng sai khi bấm lưu/gửi: vùng role="status" luôn có sẵn, không dùng role="alert" (lỗi từng ô nối qua aria-describedby)
   const [sheetStatus, setSheetStatus] = useState('');
+  // Gửi duyệt bị chặn vì thiếu giá vốn đầu kỳ: hộp lỗi trên bảng, tắt khi hết dòng thiếu
+  const [costAlert, setCostAlert] = useState(false);
+  const focusCost = useRef(false);
 
   useEffect(() => {
     if (doc && loaded.current !== doc.id) {
       loaded.current = doc.id;
-      reset(toForm(doc));
+      reset(toForm(doc, withCost));
       setVersion(doc.version);
     }
-  }, [doc, reset]);
+  }, [doc, reset, withCost]);
 
   const load = (latest: StockDoc) => {
     loaded.current = latest.id;
-    reset(toForm(latest));
+    reset(toForm(latest, withCost));
     setVersion(latest.version);
   };
 
@@ -310,7 +325,9 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
 
   useEffect(() => {
     if (focusRow === null) return;
-    const input = document.querySelector<HTMLInputElement>(`[data-line-index="${focusRow}"] input`);
+    const input = document.querySelector<HTMLInputElement>(
+      `[data-line-index="${focusRow}"] ${focusCost.current ? 'input[data-cost-input]' : 'input'}`,
+    );
     if (!input) {
       // Dòng không nằm trên trang (đã bị bỏ): thôi chờ
       if (!sheet.items.includes(focusRow)) setFocusRow(null);
@@ -318,6 +335,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     }
     input.scrollIntoView({ block: 'center' });
     input.focus();
+    focusCost.current = false;
     setFocusRow(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRow, sheet.page, sheetOrder]);
@@ -337,6 +355,21 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     }
     setSheetPage(Math.floor(order.indexOf(target) / sheetPageSize) + 1);
     setFocusRow(target);
+  };
+
+  const missingCosts = costEditable ? missingOpeningCosts(lines) : [];
+
+  /** "Tới dòng đầu tiên thiếu giá": bỏ lọc, mở trang có dòng, đưa con trỏ vào ô giá vốn */
+  const goFirstMissingCost = (missingRows = missingCosts) => {
+    const bad = new Set(missingRows);
+    const order = visibleRows((getValues('lines') ?? []).map(toSheetRow), 'all', '', { group: isOpening });
+    const first = order.find((i) => bad.has(i));
+    if (first === undefined) return;
+    setSheetFilter('all');
+    setSheetSearch('');
+    setSheetPage(Math.floor(order.indexOf(first) / sheetPageSize) + 1);
+    focusCost.current = true;
+    setFocusRow(first);
   };
 
   const fillPlatform = () => {
@@ -380,9 +413,10 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     const fieldErrors = problem?.errors ?? {};
     let placed = 0;
     for (const [path, message] of Object.entries(fieldErrors)) {
-      const m = /^lines\.(\d+)\.(variantId|quantity|counted|scanned|resell)$/.exec(path);
+      const m = /^lines\.(\d+)\.(variantId|quantity|counted|scanned|resell|unitCost)$/.exec(path);
       if (m) {
         setError(`lines.${Number(m[1])}.${m[2] as 'quantity'}`, { message });
+        if (m[2] === 'unitCost') setCostAlert(true);
         placed++;
       } else if (path === 'note') {
         setError('note', { message });
@@ -476,6 +510,16 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   /** Thao tác trên phiếu nháp: lưu thay đổi trước (nếu có) rồi chuyển bằng version mới */
   const onConfirmAction = (action: StockDocAction) => {
     setConfirm(null);
+    if (costEditable && (action === 'submit' || action === 'post')) {
+      // Cùng luật BE (`missingOpeningCosts`, 422 `lines.<i>.unitCost`): báo trước, không lưu, không chuyển
+      const missingRows = missingOpeningCosts(getValues('lines') ?? []);
+      if (missingRows.length) {
+        for (const i of missingRows) setError(`lines.${i}.unitCost`, { message: OPENING_COST_REQUIRED });
+        setCostAlert(true);
+        goFirstMissingCost(missingRows);
+        return;
+      }
+    }
     if (doc?.status === 'draft' || isNew) {
       if (action === 'cancel' && doc) {
         void runAction({ ...doc, version }, action);
@@ -549,14 +593,15 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     );
   }
 
-  const showCost = Boolean(doc?.lines.some((l) => l.unitCost !== null));
+  // Cột giá vốn chỉ đọc; phiếu đầu kỳ đang sửa thay bằng cột nhập "Giá vốn đầu kỳ"
+  const showCost = !costEditable && Boolean(doc?.lines.some((l) => l.unitCost !== null));
   const title = doc ? `${DOC_TYPE_LABELS[doc.type]} ${doc.number}` : `Tạo phiếu ${DOC_TYPE_LABELS[type].toLowerCase()}`;
   const noteLabel = hasQuantity ? 'Lý do' : 'Ghi chú';
   const linesError = errors.lines?.root?.message ?? errors.lines?.message;
   const areaEditable = editable && (isStocktake || (type === 'write_off' && (isNew || doc?.kind === 'manual')));
   const confirmText = confirm ? ACTION_CONFIRM[confirm] : undefined;
   const colCount =
-    1 + (isStocktake ? 3 + (hasPlatform ? 1 : 0) : isInspection ? 6 : 1) + (showCost ? 1 : 0) + (editable ? 1 : 0);
+    1 + (isStocktake ? 3 + (hasPlatform ? 1 : 0) : isInspection ? 6 : 1) + (showCost || costEditable ? 1 : 0) + (editable ? 1 : 0);
 
   const qtyInput = (i: number, key: 'quantity' | 'counted' | 'scanned' | 'resell' | 'damaged' | 'toSupplier', label: string, sku: string) => {
     const err = errors.lines?.[i]?.[key];
@@ -832,6 +877,17 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
             </div>
           )}
 
+          {costAlert && missingCosts.length > 0 && (
+            <AlertMessage severity="error" className="mb-3">
+              <div className="grid justify-items-start gap-2" data-testid="opening-cost-alert">
+                <p className="font-semibold">Chưa gửi duyệt được: {formatQty(missingCosts.length)} dòng thiếu giá vốn đầu kỳ</p>
+                <p>Giá vốn đầu kỳ dùng để tính lãi của đơn bán từ hàng đang có. Nhập giá mua trung bình của số hàng đếm được.</p>
+                <Button size="sm" variant="outline" onClick={() => goFirstMissingCost()}>
+                  Tới dòng đầu tiên thiếu giá
+                </Button>
+              </div>
+            </AlertMessage>
+          )}
           <div className="overflow-x-auto rounded-md border">
             <Table data-testid="doc-lines">
               <TableHeader>
@@ -857,6 +913,14 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
                   )}
                   {!isStocktake && !isInspection && <TableHead className="w-40 text-right">Số lượng</TableHead>}
                   {showCost && <TableHead className="w-40 text-right">Giá vốn</TableHead>}
+                  {costEditable && (
+                    <TableHead
+                      className="w-44 text-right"
+                      title="Giá mua trung bình của số hàng đếm được, dùng để tính lãi của đơn bán từ hàng đang có. Phiếu mới lập điền sẵn giá vốn bình quân hiện có của SKU."
+                    >
+                      Giá vốn đầu kỳ <span className="text-destructive">*</span>
+                    </TableHead>
+                  )}
                   {editable && <TableHead className="w-12" />}
                 </TableRow>
               </TableHeader>
@@ -981,6 +1045,45 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
                           {docLine?.unitCost === null || docLine?.unitCost === undefined
                             ? '—'
                             : formatCurrency(docLine.unitCost)}
+                        </TableCell>
+                      )}
+                      {costEditable && (
+                        <TableCell className="text-right">
+                          {counted === 0 ? (
+                            <span className="text-xs text-muted-foreground">Không cần (đếm 0)</span>
+                          ) : (
+                            <Controller
+                              control={control}
+                              name={`lines.${i}.unitCost`}
+                              render={({ field }) => {
+                                const err = lineErrors?.unitCost;
+                                const errId = `doc-line-${i}-unitCost-error`;
+                                return (
+                                  <div className="grid gap-1">
+                                    <MoneyInput
+                                      ref={field.ref}
+                                      value={field.value ?? ''}
+                                      onChange={(text) => {
+                                        field.onChange(text);
+                                        if (lineErrors?.unitCost) clearErrors(`lines.${i}.unitCost`);
+                                      }}
+                                      onBlur={field.onBlur}
+                                      data-cost-input
+                                      aria-label={`Giá vốn đầu kỳ ${f.sku}`}
+                                      aria-invalid={Boolean(err)}
+                                      aria-describedby={err ? errId : undefined}
+                                      className="h-8"
+                                    />
+                                    {err && (
+                                      <p id={errId} className="text-start text-xs text-destructive">
+                                        {err.message}
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              }}
+                            />
+                          )}
                         </TableCell>
                       )}
                       {editable && (

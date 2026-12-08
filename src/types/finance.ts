@@ -208,6 +208,10 @@ export interface ProfitTotals {
   net: number;
   cogs: number | null;
   gross: number | null;
+  /** Chỉ lãi theo đơn (Documents/21 mục 21.1): phần `gross` của đơn đã quyết toán; `null` như `gross` */
+  grossSettled?: number | null;
+  /** Phần `gross` của đơn còn ước tính; `grossSettled + grossEstimated = gross` */
+  grossEstimated?: number | null;
 }
 
 export interface OrderProfitRow {

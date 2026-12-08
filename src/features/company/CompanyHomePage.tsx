@@ -5,6 +5,7 @@ import { AlertMessage } from '@/components/common/AlertMessage';
 import { Kpi, KpiStrip } from '@/components/common/KpiStrip';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
+import { Money } from '@/components/common/Money';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReportDaily, useReportOverview } from '@/api/report.api';
@@ -123,10 +124,15 @@ export function CompanyHomePage() {
               <Kpi
                 data-kpi="profit"
                 label="Lợi nhuận 7 ngày"
-                help="Doanh thu trừ phí sàn, phí cổng, phí vận chuyển và giá vốn. Phí sàn của ngày chưa đối soát đang tính 0."
+                help="Doanh thu trừ phí sàn, phí vận chuyển shop chịu, thuế sàn khấu trừ và giá vốn. Đã quyết toán: đơn sàn đã trả tiền, số thật. Ước tính: đơn sàn chưa trả, phí tính theo cấu hình phí của gian hàng; đổi thành số thật khi sàn quyết toán."
                 value={<span className={cn(profit! < 0 && 'text-destructive')}>{profitMoney.value}</span>}
                 unit={profitMoney.unit}
-                detail={`Biên lợi nhuận ${margin(profit, revenue)}`}
+                detail={
+                  <>
+                    Biên lợi nhuận {margin(profit, revenue)}
+                    <ProfitSplit settled={overview.data?.profitSettled ?? null} estimated={overview.data?.profitEstimated ?? null} />
+                  </>
+                }
               />
             )}
             <Kpi
@@ -236,5 +242,22 @@ export function CompanyHomePage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Hai dòng "Đã quyết toán" / "Ước tính" của thẻ lợi nhuận (Documents/21 mục 21.5); phần bằng 0 vẫn hiện để thấy đã tách */
+function ProfitSplit({ settled, estimated }: { settled: number | null; estimated: number | null }) {
+  if (settled === null || estimated === null) return null;
+  return (
+    <div className="mt-2 grid gap-0.5" data-testid="profit-split">
+      <div className="flex items-center justify-between gap-3">
+        <span>Đã quyết toán</span>
+        <Money value={settled} className="text-foreground" />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <Badge variant="warning">Ước tính</Badge>
+        <Money value={estimated} className="text-foreground" />
+      </div>
+    </div>
   );
 }

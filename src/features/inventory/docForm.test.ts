@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docFormSchema, draftNumber, emptyLine, toLineInputs } from './shared';
+import { docFormSchema, draftNumber, emptyLine, missingOpeningCosts, toLineInputs } from './shared';
 
 const form = (counted: string, extra: Partial<ReturnType<typeof emptyLine>> = {}) => ({
   area: 'stock' as const,
@@ -49,5 +49,55 @@ describe('draftNumber', () => {
     expect(draftNumber('1 200')).toBe(1200);
     expect(draftNumber('1.5')).toBeNull();
     expect(draftNumber('')).toBeNull();
+  });
+});
+
+describe('phiếu kiểm kê đầu kỳ: ô giá vốn đầu kỳ (Documents/21 mục 15.2)', () => {
+  const schema = docFormSchema('stocktake');
+
+  it('ô vắng thì không gửi unitCost (BE giữ giá đang lưu)', () => {
+    const r = schema.safeParse(form('5'));
+    expect(toLineInputs(r.data!)).toEqual([{ variantId: 'v1', counted: 5, countSource: 'manual' }]);
+  });
+
+  it('đọc số tiền có dấu phân cách nghìn; ô trống gửi null để xoá', () => {
+    const filled = schema.safeParse(form('5', { unitCost: '1.500.000' }));
+    expect(toLineInputs(filled.data!)[0].unitCost).toBe(1_500_000);
+    const blank = schema.safeParse(form('5', { unitCost: '' }));
+    expect(blank.success).toBe(true);
+    expect(toLineInputs(blank.data!)[0].unitCost).toBeNull();
+  });
+
+  it('báo lỗi số tiền sai dạng hoặc vượt trần', () => {
+    const msg = (v: string) => schema.safeParse(form('5', { unitCost: v })).error?.issues[0].message;
+    expect(msg('150.5')).toBe('Số tiền là số nguyên đồng, ví dụ 1.500.000');
+    expect(msg('2000000000000')).toContain('Giá vốn tối đa');
+  });
+
+  it('phiếu khác bỏ qua ô giá vốn', () => {
+    const r = docFormSchema('write_off').safeParse({
+      area: 'stock',
+      note: 'hỏng',
+      lines: [emptyLine({ variantId: 'v1', sku: 'A', quantity: '2', unitCost: '1000' })],
+    });
+    expect(toLineInputs(r.data!)).toEqual([{ variantId: 'v1', quantity: 2 }]);
+  });
+});
+
+describe('missingOpeningCosts: dòng đếm > 0 thiếu giá vốn đầu kỳ', () => {
+  it('chỉ chọn dòng có ô, đếm > 0 và ô trống', () => {
+    const lines = [
+      { counted: '60', unitCost: '' },
+      { counted: '12', unitCost: '50.000' },
+      { counted: '0', unitCost: '' },
+      { counted: '', unitCost: '' },
+      { counted: '35', unitCost: undefined },
+      { counted: '1.200', unitCost: ' ' },
+    ];
+    expect(missingOpeningCosts(lines)).toEqual([0, 5]);
+  });
+
+  it('ô sai dạng không tính là thiếu (để zod báo lỗi dạng)', () => {
+    expect(missingOpeningCosts([{ counted: '3', unitCost: 'abc' }])).toEqual([]);
   });
 });
