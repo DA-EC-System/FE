@@ -44,7 +44,10 @@ export interface ReturnLine {
 export interface ReturnRequestSummary {
   id: string;
   code: string;
-  order: { id: string; code: string };
+  /** `externalOrderId`: mã đơn trên sàn, null với đơn tạo tay (commerio-backend#363) */
+  order: { id: string; code: string; externalOrderId: string | null };
+  /** Mã vận đơn chiều về in trên kiện khách gửi trả; màn quét nhận khớp theo mã này (commerio-backend#363) */
+  returnTrackingCode: string | null;
   source: ReturnSource;
   shopId: string | null;
   shopName: string | null;
@@ -86,8 +89,6 @@ export interface ReturnPlatformInfo {
 export interface ReturnRequest extends ReturnRequestSummary {
   reason: string;
   lines: ReturnLine[];
-  /** Mã vận đơn chiều về do sàn cấp; kho quét mã này hoặc mã yêu cầu */
-  returnTrackingCode: string | null;
   inspection: DocRef | null;
   receivedAt: string | null;
   receivedBy: UserRef | null;
