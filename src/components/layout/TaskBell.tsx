@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { AlarmClock, Bell, CheckCheck, CircleAlert, CloudOff, Info, PackageMinus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useTasks } from '@/api/tasks.api';
+import { useSomeTasksFailed, useTasks } from '@/api/tasks.api';
 import { useAuth } from '@/hooks/useAuth';
 import { canAddToRequest } from '@/hooks/useRealtime';
 import { selectNotices, useStockAlertStore, type StockNotice } from '@/stores/stockAlertStore';
@@ -38,6 +38,7 @@ export function TaskBell({ companyId }: { companyId: string }) {
   const unavailable = tasks.isError && isRouteMissing(tasks.error);
   const failed = tasks.isError && !unavailable;
   const items = tasks.data ?? [];
+  const someFailed = useSomeTasksFailed();
   const overdue = items.some((t) => t.severity === 'overdue');
   // SKU chạm ngưỡng nhận qua realtime trong phiên này (FE#318)
   const notices = useStockAlertStore(selectNotices(companyId));
@@ -80,6 +81,12 @@ export function TaskBell({ companyId }: { companyId: string }) {
           <span className="text-sm font-semibold">Việc cần làm</span>
           {count > 0 && <span className="text-sm text-muted-foreground">{count}</span>}
         </div>
+        {someFailed && (
+          <p className="flex items-center gap-2 border-b px-4 py-2 text-sm text-warning" data-testid="task-bell-partial">
+            <CloudOff aria-hidden className="size-4 shrink-0" />
+            Một số nhắc việc chưa tải được.
+          </p>
+        )}
         {notices.length > 0 && <StockNotices notices={notices} companyId={companyId} />}
         {unavailable && !notices.length ? (
           <div className="px-4 py-10 text-center text-sm text-muted-foreground" data-testid="task-bell-unavailable">
