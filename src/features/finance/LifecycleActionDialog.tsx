@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { AlertMessage } from '@/components/common/AlertMessage';
@@ -20,13 +20,25 @@ export function LifecycleActionDialog({ path, title, version, field, description
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const mutation = useFinanceWrite<unknown, { version?: number; reason?: string; bankRef?: string }>('post', path);
+  // Lần ghi xong muộn (chờ tải lại dữ liệu) khi hộp đã rời trang hoặc đã đổi sang thao tác khác thì không đóng, không báo lỗi
+  // vào hộp: `onClose` lúc đó đóng nhầm hộp của thao tác người dùng vừa mở (nightly 07/12/2026)
+  const live = useRef({ mounted: true, path });
+  live.current.path = path;
+  useEffect(() => {
+    const state = live.current;
+    state.mounted = true;
+    return () => { state.mounted = false; };
+  }, []);
   const submit = async () => {
+    const started = path;
+    const current = () => live.current.mounted && live.current.path === started;
     const parsed = field ? (field === 'reason' ? reasonSchema : bankRefSchema).safeParse(value) : null;
     if (parsed && !parsed.success) { setError(parsed.error.issues[0].message); return; }
     try {
       await mutation.mutateAsync({ ...(version !== undefined ? { version } : {}), ...(field ? { [field]: parsed?.data } : {}) });
-      toast.success(successMessage ?? `${title} thành công`); onDone?.(); onClose();
-    } catch (e) { setError(problemMessage(e)); }
+      toast.success(successMessage ?? `${title} thành công`); onDone?.();
+      if (current()) onClose();
+    } catch (e) { if (current()) setError(problemMessage(e)); }
   };
   return <ConfirmDialog open title={title} confirmLabel={confirmLabel ?? title} loading={mutation.isPending} onClose={onClose} onConfirm={() => void submit()}
     message={<div className="grid gap-3">{description && <p className="text-sm text-muted-foreground">{description}</p>}{field ? <div><Label htmlFor="action-value">{fieldLabel ?? (field === 'reason' ? 'Lý do' : 'Mã giao dịch ngân hàng')}</Label><Input id="action-value" value={value} onChange={(e) => setValue(e.target.value)} maxLength={field === 'reason' ? 500 : 100} /></div> : (confirmMessage ?? (description ? null : 'Xác nhận thực hiện thao tác này?'))}

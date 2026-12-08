@@ -9,6 +9,7 @@ import { useCallback, useMemo } from 'react';
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMutation } from './useMutation';
 import { apiClient } from './client';
+import { invalidateCompanyData } from './tasks.api';
 import { onboardingKey } from './onboarding.api';
 import { salesKeys } from './sales.api';
 import { syncRunActive } from '@/lib/machines/channel';
@@ -247,7 +248,7 @@ export function useDeleteShop() {
       const { data } = await apiClient.delete<ShopDeleteResult>(`/channel/shops/${id}`, { data: input });
       return data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['company', companyId] }),
+    onSuccess: () => invalidateCompanyData(qc, companyId),
   });
 }
 

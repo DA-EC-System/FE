@@ -2,7 +2,7 @@
  * Việc cần làm theo hạn (FE#55). Hợp đồng ở Documents/21; BE gom từ các phân hệ.
  */
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from './client';
 import { isRouteMissing } from './problemMessages';
 import { useAuthStore } from '@/stores/authStore';
@@ -23,9 +23,11 @@ interface TaskList {
   failedSources?: string[];
 }
 
+export const tasksKey = (companyId: string) => ['company', companyId, 'tasks'];
+
 function useTaskQuery<T>(select: (list: TaskList) => T) {
   const companyId = useAuthStore((s) => s.companyContext?.companyId ?? '');
-  const queryKey = ['company', companyId, 'tasks'];
+  const queryKey = tasksKey(companyId);
   const lastError = useQueryClient().getQueryState(queryKey)?.error;
   return useQuery({
     queryKey,
@@ -45,4 +47,18 @@ export function useTasks() {
 /** Có nguồn nhắc đọc lỗi: danh sách thiếu một phần, màn hiện "Một số nhắc việc chưa tải được". Cùng khoá, không gọi thêm. */
 export function useSomeTasksFailed(): boolean {
   return useTaskQuery(selectFailed).data ?? false;
+}
+
+/**
+ * Làm mới việc cần làm mà không bắt bên gọi chờ: `GET /tasks` gom mọi nguồn nhắc nên chậm (vài giây trên staging), chỉ
+ * nuôi chuông và danh sách việc. Lần ghi trả promise này từ `onSuccess` thì `mutateAsync` phải chờ nó, trang đứng yên.
+ */
+export function refreshTasksInBackground(qc: QueryClient, companyId: string): void {
+  void qc.invalidateQueries({ queryKey: tasksKey(companyId) });
+}
+
+/** Làm mới mọi dữ liệu của công ty: chờ phần trang đang dùng, việc cần làm chạy nền (`refreshTasksInBackground`) */
+export function invalidateCompanyData(qc: QueryClient, companyId: string): Promise<void> {
+  refreshTasksInBackground(qc, companyId);
+  return qc.invalidateQueries({ queryKey: ['company', companyId], predicate: (q) => q.queryKey[2] !== 'tasks' });
 }

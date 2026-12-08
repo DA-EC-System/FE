@@ -6,6 +6,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMutation } from './useMutation';
 import { apiClient } from './client';
+import { refreshTasksInBackground } from './tasks.api';
 import type { PageResult } from './types';
 import { useAuthStore } from '@/stores/authStore';
 import type {
@@ -42,16 +43,17 @@ function useCompanyId(): string {
 function useInvalidateInventory() {
   const qc = useQueryClient();
   const companyId = useCompanyId();
-  return () =>
-    Promise.all([
+  return () => {
+    refreshTasksInBackground(qc, companyId);
+    return Promise.all([
       qc.invalidateQueries({ queryKey: inventoryKeys.all(companyId) }),
-      qc.invalidateQueries({ queryKey: ['company', companyId, 'tasks'] }),
       // Kiểm hàng về ghi sổ thì yêu cầu trả đóng, đơn hết cờ Có yêu cầu trả (FE#60)
       qc.invalidateQueries({ queryKey: ['company', companyId, 'returns'] }),
       qc.invalidateQueries({ queryKey: ['company', companyId, 'sales'] }),
       // Phiếu kiểm kê đầu kỳ đổi trạng thái thì banner và tiến độ thiết lập gian hàng đổi theo (§18.6.11)
       qc.invalidateQueries({ queryKey: ['company', companyId, 'shops'] }),
     ]);
+  };
 }
 
 /**
