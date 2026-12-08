@@ -65,7 +65,10 @@ import {
   formatDelta,
   formatQty,
   missingOpeningCosts,
+  OPENING_COST_OWNERS,
   OPENING_COST_REQUIRED,
+  openingCostBlockedMessage,
+  openingCostErrorCount,
   toLineInputs,
   type DocFormInput,
   type DocFormOutput,
@@ -422,6 +425,12 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
         setError('note', { message });
         placed++;
       }
+    }
+    // Không xem được giá vốn nên không có ô để sửa: chỉ ra ai điền được, thay câu lỗi chung
+    const costErrors = isOpening && !withCost ? openingCostErrorCount(fieldErrors) : 0;
+    if (costErrors > 0) {
+      setNotice({ severity: 'error', msg: openingCostBlockedMessage(costErrors) });
+      return;
     }
     if (problem?.code === 'stock_insufficient') {
       toast.warning(`${placed || 'Có'} dòng vượt số hàng hiện có, phiếu chưa đổi trạng thái. Sửa số lượng rồi thử lại.`);
@@ -877,6 +886,14 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
             </div>
           )}
 
+          {isOpening && editable && !withCost && (
+            <AlertMessage severity="info" className="mb-3">
+              <span data-testid="opening-cost-owner">
+                Giá vốn đầu kỳ do {OPENING_COST_OWNERS} điền (vai trò xem được giá vốn). Bạn vẫn đếm và lưu nháp được; dòng đếm được hàng
+                mà chưa có giá vốn đầu kỳ thì phiếu chưa gửi duyệt được.
+              </span>
+            </AlertMessage>
+          )}
           {costAlert && missingCosts.length > 0 && (
             <AlertMessage severity="error" className="mb-3">
               <div className="grid justify-items-start gap-2" data-testid="opening-cost-alert">
