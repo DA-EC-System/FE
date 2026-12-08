@@ -35,6 +35,7 @@ export type OrderFlag =
   | 'cancelling'
   | 'platform_cancelled'
   | 'due_soon'
+  | 'overdue'
   | 'return_requested'
   | 'payment_mismatch'
   | 'cod_mismatch'
