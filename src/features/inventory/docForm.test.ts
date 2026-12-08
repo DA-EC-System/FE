@@ -6,6 +6,7 @@ import {
   missingOpeningCosts,
   openingCostBlockedMessage,
   openingCostErrorCount,
+  openingCostMissingCount,
   toLineInputs,
 } from './shared';
 
@@ -127,5 +128,12 @@ describe('phiếu đầu kỳ, người không xem được giá vốn (Thành c
     const msg = openingCostBlockedMessage(3);
     expect(msg).toContain('3 dòng');
     expect(msg).toContain('CEO hoặc Nhân viên kho');
+  });
+});
+
+describe('openingCostMissingCount: cờ costMissing của BE (Thành chốt 08/12/2026)', () => {
+  it('đếm dòng có cờ, bỏ dòng không có cờ hoặc cờ false', () => {
+    expect(openingCostMissingCount([{ costMissing: true }, { costMissing: false }, {}, { costMissing: true }])).toBe(2);
+    expect(openingCostMissingCount([])).toBe(0);
   });
 });

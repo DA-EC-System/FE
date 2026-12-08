@@ -94,6 +94,10 @@ export const OPENING_COST_REQUIRED = 'Nhập giá vốn đầu kỳ';
 /** Người nhập được giá vốn đầu kỳ: vai trò có quyền xem giá vốn (`inventory.cost.view`) */
 export const OPENING_COST_OWNERS = 'CEO hoặc Nhân viên kho';
 
+/** Số dòng thiếu giá vốn đầu kỳ theo cờ `costMissing` của BE (dòng đã lưu) */
+export const openingCostMissingCount = (lines: readonly { costMissing?: boolean }[]): number =>
+  lines.filter((l) => l.costMissing).length;
+
 /** Số dòng thiếu giá vốn đầu kỳ trong lỗi 422 của BE (`errors["lines.<i>.unitCost"]`, Documents/21 mục 15.2) */
 export const openingCostErrorCount = (errors: Record<string, string>): number =>
   Object.keys(errors).filter((path) => /^lines\.\d+\.unitCost$/.test(path)).length;
