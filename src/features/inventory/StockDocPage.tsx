@@ -62,6 +62,7 @@ import {
   docFormSchema,
   draftNumber,
   emptyLine,
+  firstFormError,
   formatDelta,
   formatQty,
   missingOpeningCosts,
@@ -483,13 +484,20 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
 
   /**
    * Ô sai có thể nằm ở trang khác của bảng kiểm kho đầu kỳ (chỉ vẽ 50 dòng) hoặc bị bộ lọc ẩn: bỏ lọc, mở trang có dòng
-   * sai đầu tiên theo thứ tự đang hiện, đưa con trỏ tới, báo số dòng sai ở vùng status. Không có dòng sai thì để form tự
-   * báo như cũ.
+   * sai đầu tiên theo thứ tự đang hiện, đưa con trỏ tới, báo số dòng sai ở vùng status. Còn lại (phiếu khác, lỗi ngoài
+   * bảng): báo lỗi đầu tiên trên trang, kèm SKU của dòng; ô đang hiện thì react-hook-form đã đưa con trỏ tới. Không để
+   * bấm Lưu/Gửi duyệt mà không có gì xảy ra (lỗi ở ô không hiện không có chỗ báo đỏ).
    */
   const onInvalid = (errs: FieldErrors<DocFormInput>) => {
-    if (!isStocktake || !Array.isArray(errs.lines)) return;
-    const bad = new Set(errs.lines.flatMap((e, i) => (e ? [i] : [])));
-    if (!bad.size) return;
+    const bad = new Set(isStocktake && Array.isArray(errs.lines) ? errs.lines.flatMap((e, i) => (e ? [i] : [])) : []);
+    if (!bad.size) {
+      const first = firstFormError(errs);
+      if (!first) return;
+      const row = /^lines\.(\d+)\./.exec(first.path);
+      const sku = row ? getValues(`lines.${Number(row[1])}.sku`) : undefined;
+      setNotice({ severity: 'error', msg: `Chưa lưu được phiếu${sku ? `, dòng ${sku}` : ''}: ${first.message}` });
+      return;
+    }
     const order = visibleRows((getValues('lines') ?? []).map(toSheetRow), 'all', '', { group: isOpening });
     const first = order.find((i) => bad.has(i)) ?? [...bad][0];
     setSheetFilter('all');

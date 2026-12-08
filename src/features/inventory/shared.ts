@@ -129,7 +129,8 @@ export const docLineSchema = (type: StockDocType) =>
       counted: type === 'stocktake' ? optionalQty('Thực tế') : blank,
       platformStock: z.number().nullable().optional(),
       countSource: z.enum(['manual', 'platform']).nullable().optional(),
-      unitCost: type === 'stocktake' ? openingCost : z.unknown().transform((): undefined => undefined),
+      // Phiếu khác không có ô giá vốn: dòng thường không có khoá này, zod 4 cần `optional()` trước `transform` mới cho vắng
+      unitCost: type === 'stocktake' ? openingCost : z.unknown().optional().transform((): undefined => undefined),
       scanned: isInspection(type) ? qtyText(0, MAX_QTY, 'Đã quét') : blank,
       resell: isInspection(type) ? qtyText(0, MAX_QTY, 'Bán lại') : blank,
       damaged: isInspection(type) ? qtyText(0, MAX_QTY, 'Hỏng') : blank,
@@ -291,3 +292,19 @@ export const formatQty = (n: number) => n.toLocaleString('vi-VN');
 
 /** Δ có dấu: +3, −2, 0 */
 export const formatDelta = (n: number) => (n > 0 ? `+${formatQty(n)}` : n < 0 ? `−${formatQty(-n)}` : '0');
+
+/**
+ * Lỗi đầu tiên trong cây lỗi của react-hook-form (theo thứ tự ô, dòng): đường dẫn kiểu `lines.0.quantity` và câu lỗi.
+ * Dùng để báo trên trang khi form không qua kiểm tra, kể cả lỗi ở ô không hiện (không có chỗ báo đỏ).
+ */
+export function firstFormError(errors: unknown, path: string[] = []): { path: string; message: string } | null {
+  if (!errors || typeof errors !== 'object') return null;
+  const node = errors as Record<string, unknown>;
+  if (typeof node.message === 'string' && node.message) return { path: path.join('.'), message: node.message };
+  for (const [key, child] of Object.entries(node)) {
+    if (key === 'ref' || key === 'root') continue;
+    const found = firstFormError(child, [...path, key]);
+    if (found) return found;
+  }
+  return null;
+}

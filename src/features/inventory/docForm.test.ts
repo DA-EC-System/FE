@@ -3,6 +3,7 @@ import {
   docFormSchema,
   draftNumber,
   emptyLine,
+  firstFormError,
   missingOpeningCosts,
   openingCostBlockedMessage,
   openingCostErrorCount,
@@ -91,6 +92,17 @@ describe('phiếu kiểm kê đầu kỳ: ô giá vốn đầu kỳ (Documents/2
     });
     expect(toLineInputs(r.data!)).toEqual([{ variantId: 'v1', quantity: 2 }]);
   });
+
+  // Dòng thêm từ ô chọn biến thể không có khoá unitCost: zod 4 coi `unknown().transform()` là bắt buộc
+  it.each(['write_off', 'to_quarantine'] as const)('phiếu %s: dòng không có khoá unitCost vẫn hợp lệ', (type) => {
+    const r = docFormSchema(type).safeParse({
+      area: 'stock',
+      note: 'hỏng',
+      lines: [emptyLine({ variantId: 'v1', sku: 'A', quantity: '2' })],
+    });
+    expect(r.error?.issues).toBeUndefined();
+    expect(toLineInputs(r.data!)).toEqual([{ variantId: 'v1', quantity: 2 }]);
+  });
 });
 
 describe('missingOpeningCosts: dòng đếm > 0 thiếu giá vốn đầu kỳ', () => {
@@ -135,5 +147,24 @@ describe('openingCostMissingCount: cờ costMissing của BE (Thành chốt 08/1
   it('đếm dòng có cờ, bỏ dòng không có cờ hoặc cờ false', () => {
     expect(openingCostMissingCount([{ costMissing: true }, { costMissing: false }, {}, { costMissing: true }])).toBe(2);
     expect(openingCostMissingCount([])).toBe(0);
+  });
+});
+
+describe('firstFormError: lỗi đầu tiên của form để báo trên trang', () => {
+  it('lấy lỗi đầu tiên theo thứ tự, kèm đường dẫn dòng', () => {
+    const errors = { lines: [undefined, { unitCost: { type: 'invalid_type', message: 'Sai kiểu' } }] };
+    expect(firstFormError(errors)).toEqual({ path: 'lines.1.unitCost', message: 'Sai kiểu' });
+  });
+
+  it('lỗi cả mảng (ví dụ thiếu dòng) và lỗi ô ngoài bảng', () => {
+    expect(firstFormError({ lines: { message: 'Thêm ít nhất một dòng', type: 'too_small' } })).toEqual({
+      path: 'lines',
+      message: 'Thêm ít nhất một dòng',
+    });
+    expect(firstFormError({ note: { message: 'Nhập lý do', ref: { name: 'note' } } })).toEqual({ path: 'note', message: 'Nhập lý do' });
+  });
+
+  it('không có lỗi thì null', () => {
+    expect(firstFormError({})).toBeNull();
   });
 });
