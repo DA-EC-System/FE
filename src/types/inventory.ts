@@ -221,6 +221,8 @@ export interface StockDocLineInput {
   counted?: number;
   /** Kiểm kê đầu kỳ: số điền theo tồn sàn hay gõ tay; phiếu khác BE bỏ qua */
   countSource?: 'manual' | 'platform';
+  /** Kiểm kê đầu kỳ: giá vốn đầu kỳ (đồng); `null` xoá, vắng thì BE giữ giá đang lưu (Documents/21 mục 15.2) */
+  unitCost?: number | null;
   /** Kiểm hàng về */
   scanned?: number;
   resell?: number;

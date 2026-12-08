@@ -12,6 +12,10 @@ export interface ReportFigures {
   shippingFee: number;
   cogs: number | null;
   profit: number | null;
+  /** Lãi của đơn sàn đã quyết toán (số thật); `null` như `profit` (Documents/21 mục 21.5) */
+  profitSettled: number | null;
+  /** Lãi của đơn còn dòng ước tính; `profitSettled + profitEstimated = profit` */
+  profitEstimated: number | null;
   /** Có ngày chưa đối soát nên phí sàn đang tính 0 */
   feesPending: boolean;
 }

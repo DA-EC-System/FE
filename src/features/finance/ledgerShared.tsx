@@ -8,7 +8,7 @@ export function LedgerStateBadge({ line }: { line: Pick<LedgerLine, 'estimated' 
 }
 
 export function ProfitStateBadge({ estimated }: { estimated: boolean }) {
-  return estimated ? <Badge variant="warning">Chờ sàn thanh toán</Badge> : <Badge variant="success">Sàn thanh toán</Badge>;
+  return estimated ? <Badge variant="warning">Ước tính</Badge> : <Badge variant="success">Đã quyết toán</Badge>;
 }
 
 /** Cờ của lãi theo đơn, theo SKU (§21.1): thiếu giá vốn, dưới giá thấp nhất thực tế */
