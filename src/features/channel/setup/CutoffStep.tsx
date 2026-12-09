@@ -89,7 +89,7 @@ export function CutoffStep({
           {stocktake && (
             <li className="flex items-start gap-2">
               <ClipboardList className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-              Tạo phiếu kiểm kê đầu kỳ nháp cho {n(sum.skusToLink)} SKU, mở ở bước 7
+              Tạo phiếu kiểm kê đầu kỳ nháp cho {n(sum.skusToLink)} SKU, mở ở bước Tồn đầu kỳ
             </li>
           )}
         </ul>
