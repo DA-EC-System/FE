@@ -25,6 +25,8 @@ export interface ProblemDetails {
   platformMessage?: string;
   /** 409 `onboarding_incomplete` (§23): các mục bắt buộc còn thiếu, theo thứ tự bảng */
   missing?: string[];
+  /** 409 `shop_not_ready_to_sell` (§18.7.5): điều kiện bán trên sàn chưa đạt */
+  checks?: import('@/types/shop').ReadinessCheck[];
   /** 409 `spec_incomplete` (§18.5): nhãn thông tin sàn còn thiếu */
   message?: string;
   /** Số đơn của gian hàng chưa xong khi ngắt bị chặn (409 `shop_has_open_orders`, §18.6.1) */

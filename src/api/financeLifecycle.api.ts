@@ -6,6 +6,8 @@ import { useAuthStore } from '@/stores/authStore';
 import type { PageResult } from './types';
 import type { OrderPayment, OrderPaymentDetail, OrderPaymentPage, SettlementLedgerLine, SettlementRun } from '@/types/settlement';
 import type { CreateFinanceConfig, FinanceConfig, FinanceConfigSummary } from '@/types/finance';
+import type { FeeTemplate } from '@/features/finance/feeForm';
+import { onboardingKey } from './onboarding.api';
 
 export function useFinanceList<T>(path: string, params: Record<string, unknown> = {}, enabled = true, poll = false) {
   const companyId = useAuthStore((s) => s.companyContext?.companyId ?? '');
@@ -32,3 +34,33 @@ export const useBankMatch = (id: string) => useFinanceWrite<SettlementLedgerLine
 export const useFinanceConfigs = (params: Record<string, unknown>) => useFinanceList<PageResult<FinanceConfigSummary>>('/finance/configs', params);
 export const useFinanceConfig = (id: string) => useFinanceList<FinanceConfig>(`/finance/configs/${id}`, {}, Boolean(id));
 export const useCreateConfig = () => useFinanceWrite<FinanceConfig, CreateFinanceConfig>('post', '/finance/configs');
+/** Biểu phí mẫu của nền tảng cho một sàn (§21.6, `GET /finance/fee-templates?platform=`); bước Phí sàn điền sẵn từ đây */
+export const useFeeTemplates = (platform: string | undefined) =>
+  useFinanceList<{ items: FeeTemplate[] }>('/finance/fee-templates', { platform }, Boolean(platform));
+
+export interface QuickConfigInput {
+  kind: 'fee' | 'tax_regime' | 'tax_rules';
+  shopId?: string;
+  payload: Record<string, unknown>;
+  templateId?: string;
+}
+/**
+ * Tạo nhanh cấu hình hiệu lực hôm nay (`POST /finance/configs/quick`, §21.4, thiết lập ban đầu): BE đi đủ nháp → gửi
+ * duyệt → duyệt trong một giao dịch. Trả bản cấu hình; `status` là `active` khi người gọi tự duyệt được. Xong thì đọc lại
+ * tiến độ onboarding (dấu tích của bước thuế, Phí sàn).
+ */
+export function useQuickConfig() {
+  const companyId = useAuthStore((s) => s.companyContext?.companyId ?? '');
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: QuickConfigInput) => (await apiClient.post<FinanceConfig>('/finance/configs/quick', input)).data,
+    onSettled: async () => {
+      await invalidateCompanyData(qc, companyId);
+      await qc.invalidateQueries({ queryKey: onboardingKey(companyId) });
+    },
+  });
+}
+
+/** Cấu hình đang áp dụng hôm nay của một ô (`GET /finance/configs?status=active`), để điền lại form khi quay lại bước */
+export const useActiveConfig = (kind: 'fee' | 'tax_regime' | 'tax_rules', shopId?: string, enabled = true) =>
+  useFinanceList<PageResult<FinanceConfigSummary>>('/finance/configs', { kind, status: 'active', ...(shopId ? { shopId } : {}), page: 1, pageSize: 1 }, enabled);

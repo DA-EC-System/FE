@@ -269,6 +269,23 @@ export function useRestartOpeningStocktake() {
   });
 }
 
+/**
+ * Kiểm lại gian hàng đã bán được trên sàn chưa (onboarding 09/12/2026, `POST /channel/shops/:id/readiness/recheck`,
+ * cần `channel.shop.connect`): trả `Shop` kèm `sellingReadiness` mới; ghi vào cache chi tiết rồi đọc lại danh sách.
+ */
+export function useRecheckReadiness(shopId: string) {
+  const qc = useQueryClient();
+  const companyId = useCompanyId();
+  const invalidate = useInvalidateShops();
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<Shop>(`/channel/shops/${shopId}/readiness/recheck`)).data,
+    onSuccess: (shop) => {
+      qc.setQueryData(shopKeys.detail(companyId, shopId), shop);
+      void invalidate();
+    },
+  });
+}
+
 export function useSyncShop() {
   const invalidate = useInvalidateShops();
   const qc = useQueryClient();
