@@ -169,7 +169,17 @@ describe('bước 6: lỗi hoàn tất, tóm tắt', () => {
     expect(setupIssues(undefined, d)).toEqual([]);
   });
 
-  it('409 remote_skus_not_synced chỉ về bước Liên kết SKU sàn', () => {
+  it('409 fee_not_configured, shop_not_ready_to_sell, remote_skus_not_synced chỉ về đúng bước', () => {
+    // Hoàn tất bị chặn vì thiếu phí sàn, hoặc sàn báo chưa bán được (onboarding 09/12/2026): chỉ tới đúng bước
+    expect(setupIssues({ code: 'fee_not_configured' }, d)).toEqual([
+      { step: 'fee_config', rowKey: null, message: 'Gian hàng chưa có phí sàn đang áp dụng. Nhập phí sàn rồi bấm Hoàn tất lại.' },
+    ]);
+    expect(
+      setupIssues(
+        { code: 'shop_not_ready_to_sell', checks: [{ ok: false, message: 'Chưa có kho giao hàng.' }, { ok: true, message: 'Đủ điều kiện.' }] },
+        d,
+      ),
+    ).toEqual([{ step: 'connect_shop', rowKey: null, message: 'Sàn báo gian hàng chưa bán được: Chưa có kho giao hàng.' }]);
     expect(setupIssues({ code: 'remote_skus_not_synced' }, d)).toEqual([
       { step: 'link_skus', rowKey: null, message: 'Commerio đang tải danh sách SKU trên sàn. Mở bước này, chờ tải xong rồi bấm Hoàn tất lại.' },
     ]);

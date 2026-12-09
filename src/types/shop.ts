@@ -87,8 +87,10 @@ export interface Shop {
   pendingOrderCount?: number;
   /** Lần đổi status gần nhất; chưa đổi lần nào thì bằng createdAt (§18.7.1) */
   statusChangedAt?: string;
-  /** Số phiên bản cấu hình phí đang áp; null tới khi có BE#230 (§18.7.1) */
-  feeConfigVersion?: number | null;
+  /** Id cấu hình phí đang áp dụng hôm nay (`finance.config_versions`); chưa có thì null (onboarding 09/12/2026) */
+  feeConfigId: string | null;
+  /** Lần kiểm gần nhất gian hàng đã bán được trên sàn chưa; null là chưa kiểm. BE cũ thì vắng */
+  sellingReadiness?: SellingReadiness | null;
   /** Tiến độ thiết lập lần đầu; null khi thiết lập trước BE#198 hoặc mọi bước xong quá 24 giờ (§18.7.7) */
   setup: ShopSetupProgress | null;
   /** Số ngày đổi trả đặt ở thiết lập; null khi sàn tự báo hạn (capabilities.returnWindow = platform_status) */
@@ -981,4 +983,26 @@ export interface ApplyCategoryItem {
 
 export interface ApplyCategoryResult {
   items: ApplyCategoryItem[];
+}
+
+/** Mã kiểm điều kiện bán của sàn (`channel/domain/selling-readiness.ts`); cùng mã lỗi đăng listing khi sàn từ chối */
+export type ReadinessCode = 'shop_not_eligible' | 'no_warehouse';
+
+/** Một điều kiện bán trên sàn; `message` là câu BE soạn cho người bán, FE hiện nguyên văn */
+export interface ReadinessCheck {
+  code: ReadinessCode;
+  ok: boolean;
+  message: string;
+  /** Chỗ sửa ngoài app (Seller Center); null khi không có */
+  fixUrl: string | null;
+}
+
+/**
+ * Kết quả kiểm gần nhất (onboarding 09/12/2026, `GET /channel/shops/:id`). `error`: không hỏi được sàn: chỉ cảnh báo,
+ * không chặn. Sàn chưa có API kiểm (Lazada) thì `checks` rỗng.
+ */
+export interface SellingReadiness {
+  checkedAt: string;
+  checks: ReadinessCheck[];
+  error: { message: string } | null;
 }

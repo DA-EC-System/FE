@@ -8,6 +8,7 @@ const REQUIRED: OnboardingKey[] = [
   'link_skus',
   'assign_groups',
   'stock_sync',
+  'fee_config',
   'order_cutoff',
   'opening_stock',
 ];
@@ -33,18 +34,20 @@ function data(doneKeys: OnboardingKey[], opts: Partial<Onboarding> & { keys?: On
 }
 
 describe('wizardSteps (FE#468)', () => {
-  it('bảy bước bắt buộc theo thứ tự BE, bỏ mục tuỳ chọn và mục FE chưa biết', () => {
+  it('tám bước bắt buộc theo thứ tự BE, bỏ mục tuỳ chọn và mục FE chưa biết', () => {
     const d = data([]);
     d.items.splice(2, 0, { key: 'tax_profile' as OnboardingKey, done: false, optional: false, ref: null });
     const steps = wizardSteps(d);
     expect(steps.map((s) => s.key)).toEqual(REQUIRED);
-    expect(steps.map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(steps[5].label).toBe('Đồng bộ đơn từ thời điểm nào');
+    expect(steps.map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    // Phí sàn (đợt 09/12/2026) chen giữa Đồng bộ tồn và Đồng bộ đơn
+    expect(steps[5].label).toBe('Phí sàn');
+    expect(steps[6].label).toBe('Đồng bộ đơn từ thời điểm nào');
   });
 
   it('mở được bước đã xong và bước chưa xong đầu tiên; các bước sau khoá', () => {
     const steps = wizardSteps(data(['company_profile', 'connect_shop']));
-    expect(steps.map((s) => s.reachable)).toEqual([true, true, true, false, false, false, false]);
+    expect(steps.map((s) => s.reachable)).toEqual([true, true, true, false, false, false, false, false]);
   });
 
   it('bước sau đã xong vẫn mở được dù bước trước bị đảo lại (ngắt gian hàng)', () => {
@@ -71,7 +74,7 @@ describe('resolveView: tải lại giữ đúng bước, không nhảy cóc qua 
     expect(resolveView(d, 'abc')).toBe('link_skus');
   });
 
-  it('xong hết bảy bước (next = null) thì đứng ở "Sẵn sàng bán"', () => {
+  it('xong hết tám bước (next = null) thì đứng ở "Sẵn sàng bán"', () => {
     const all = data(REQUIRED);
     expect(all.next).toBeNull();
     expect(resolveView(all, null)).toBe('ready');
@@ -79,10 +82,27 @@ describe('resolveView: tải lại giữ đúng bước, không nhảy cóc qua 
     expect(resolveView(all, 'connect_shop')).toBe('connect_shop');
   });
 
-  it('Nhân viên kho chỉ thấy bước 7: next của công ty không phải của mình thì đứng ở bước mình làm được', () => {
+  it('Nhân viên kho chỉ thấy bước Tồn đầu kỳ: next của công ty không phải của mình thì đứng ở bước mình làm được', () => {
     const staff = data([], { keys: ['opening_stock'], mustWizard: false });
     expect(staff.next).toEqual({ key: 'company_profile', mine: false });
     expect(resolveView(staff, null)).toBe('opening_stock');
+  });
+});
+
+describe('bước Phí sàn (fee_config, đợt 09/12/2026)', () => {
+  const upToStock = data(['company_profile', 'connect_shop', 'link_skus', 'assign_groups', 'stock_sync']);
+  it('xong Đồng bộ tồn thì sang Phí sàn; Phí sàn chưa xong thì Đồng bộ đơn còn khoá', () => {
+    expect(viewAfter(upToStock, 'stock_sync')).toBe('fee_config');
+    expect(resolveView(upToStock, null)).toBe('fee_config');
+    expect(resolveView(upToStock, 'order_cutoff')).toBe('fee_config');
+    expect(viewBefore(upToStock, 'order_cutoff')).toBe('fee_config');
+  });
+  it('người không có quyền cấu hình tiền không thấy Phí sàn: bước kế của Đồng bộ tồn là Đồng bộ đơn', () => {
+    const noFee = data(['company_profile', 'connect_shop', 'link_skus', 'assign_groups', 'stock_sync'], {
+      keys: REQUIRED.filter((k) => k !== 'fee_config' && k !== 'company_profile'),
+    });
+    expect(wizardSteps(noFee).map((s) => s.key)).not.toContain('fee_config');
+    expect(viewAfter(noFee, 'stock_sync')).toBe('order_cutoff');
   });
 });
 
@@ -113,7 +133,7 @@ describe('workspaceMode (Documents/21 mục 23, mục FE)', () => {
   });
 
   it('đã hoàn tất mà một mục bị đảo lại: dải "Tiếp tục thiết lập", không ép', () => {
-    const d = data(REQUIRED.slice(0, 6), { completedAt: '2026-11-24T10:00:00Z', mustWizard: false });
+    const d = data(REQUIRED.slice(0, 7), { completedAt: '2026-11-24T10:00:00Z', mustWizard: false });
     expect(workspaceMode(d)).toBe('resume');
   });
 

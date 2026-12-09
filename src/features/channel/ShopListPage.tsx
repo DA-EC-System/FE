@@ -281,7 +281,14 @@ export function ShopListPage() {
         cell: ({ row }) => {
           const s = row.original;
           if (s.status === 'disconnected') return <span className="text-muted-foreground">Không áp dụng</span>;
-          return s.feeConfigVersion != null ? `Phiên bản ${s.feeConfigVersion}` : <span className="text-muted-foreground">—</span>;
+          // Có cấu hình phí đang áp dụng thì dẫn tới bản đó (onboarding 09/12/2026, BE trả `feeConfigId`)
+          return s.feeConfigId ? (
+            <Link className="text-primary hover:underline" to={ROUTES.company.financeConfig(companyId, s.feeConfigId)}>
+              Đang áp dụng
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          );
         },
       },
       {
@@ -363,7 +370,7 @@ export function ShopListPage() {
                       reason={s.status === 'disconnected' ? 'Đã ngắt kết nối' : null}
                       onSelect={() =>
                         navigate(
-                          s.feeConfigVersion == null
+                          s.feeConfigId == null
                             ? ROUTES.company.financeConfigs(companyId, { kind: 'fee', shopId: s.id })
                             : ROUTES.company.financeConfigs(companyId, undefined, { kind: 'fee', shopId: s.id }),
                         )

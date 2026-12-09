@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CircleCheck, LogOut, RefreshCw } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCompleteOnboarding, useOnboarding } from '@/api/onboarding.api';
 import { useCompanyProfile } from '@/api/companySettings.api';
+import { useActiveConfig, useQuickConfig } from '@/api/financeLifecycle.api';
+import { useShop } from '@/api/shops.api';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
 import { useAuth, useLogout } from '@/hooks/useAuth';
@@ -17,6 +19,9 @@ import { ProfileForm } from '@/features/company/CompanyProfilePage';
 import { OptionalTodoList } from '@/features/company/OnboardingCard';
 import { onboardingSteps, optionalSteps } from '@/features/company/onboardingSteps';
 import { clearWelcome } from '@/features/company/welcomeFlow';
+import { FeeConfigStep } from '@/features/finance/FeeConfigStep';
+import { taxFormFrom, taxPayloads, type TaxFormErrors, type TaxFormValues } from '@/features/finance/feeForm';
+import { TaxSection } from './steps/TaxSection';
 import { ConnectStep } from './steps/ConnectStep';
 import { OpeningStockStep } from './steps/OpeningStockStep';
 import { InviteWarehouseActions } from './steps/InviteWarehouseButton';
@@ -37,8 +42,8 @@ import {
 /** Câu dẫn dưới tiêu đề và lý do cạnh nút Tiếp khi bước chưa xong (design v2.html; WelcomePage FE#419) */
 const STEP_TEXT: Record<WizardKey, { lead: string; why: string }> = {
   company_profile: {
-    lead: 'Địa chỉ và tên tổ chức in trên phiếu nhập kho, phiếu trả NCC và các chứng từ khác.',
-    why: 'Nhập địa chỉ đăng ký để sang bước tiếp.',
+    lead: 'Địa chỉ và tên tổ chức in trên phiếu nhập kho, phiếu trả NCC và các chứng từ khác. Loại hình và biểu thuế dùng để tính giá bán và lãi.',
+    why: 'Nhập địa chỉ đăng ký, chọn loại hình và nhập biểu thuế để sang bước tiếp.',
   },
   connect_shop: {
     lead: 'Chọn sàn rồi đăng nhập tài khoản người bán trên trang của sàn để cho phép Commerio đọc sản phẩm, đơn, cập nhật tồn và giá.',
@@ -56,6 +61,10 @@ const STEP_TEXT: Record<WizardKey, { lead: string; why: string }> = {
     lead: 'Chọn cách đưa tồn của Commerio lên sàn lần đầu.',
     why: 'Hoàn tất thiết lập gian hàng để sang bước tiếp.',
   },
+  fee_config: {
+    lead: 'Phí sàn thu trên mỗi đơn. Commerio dùng để tính giá bán và lãi, và cần có trước khi đăng sản phẩm lên sàn.',
+    why: 'Lưu phí sàn để sang bước tiếp.',
+  },
   order_cutoff: {
     lead: 'Commerio chưa lấy đơn và chưa cập nhật tồn lên sàn cho tới khi xong.',
     why: 'Hoàn tất thiết lập gian hàng để sang bước tiếp.',
@@ -67,6 +76,7 @@ const STEP_TEXT: Record<WizardKey, { lead: string; why: string }> = {
 };
 
 const PROFILE_FORM_ID = 'wizard-profile-form';
+const FEE_FORM_ID = 'wizard-fee-form';
 
 /**
  * Wizard thiết lập ban đầu `/c/:id/welcome?step=<key>` (US-CT-12, FE#468, Documents/21 mục 23). Khung riêng: logo,
@@ -133,6 +143,8 @@ export function WelcomePage() {
   if (liveShopId && liveShopId !== lastShopId) setLastShopId(liveShopId);
   // Bước đã xong mà BE không còn trỏ gian hàng: dùng gian hàng vừa thiết lập (bước 6 ở lại hiện tiến độ, FE#468)
   const setupShopId = step?.ref?.type === 'shop' ? step.ref.id : step?.done ? lastShopId : null;
+  // Bước Phí sàn (09/12/2026): gian hàng đang thiết lập theo `ref`; bước đã xong mà BE không còn trỏ thì không có form
+  const feeShopId = step?.key === 'fee_config' && step.ref?.type === 'shop' ? step.ref.id : null;
   /** Xong bước: đọc lại tiến độ rồi sang bước kế (đọc trước để bước kế đã mở được) */
   const advance = async (key: WizardKey) => {
     const fresh = (await onboarding.refetch()).data ?? data;
@@ -166,6 +178,11 @@ export function WelcomePage() {
             />
           ) : view === 'company_profile' ? (
             <Button type="submit" form={PROFILE_FORM_ID} disabled={busy}>
+              {busy ? 'Đang lưu…' : 'Lưu và tiếp'}
+              <ArrowRight />
+            </Button>
+          ) : view === 'fee_config' && feeShopId ? (
+            <Button type="submit" form={FEE_FORM_ID} disabled={busy}>
               {busy ? 'Đang lưu…' : 'Lưu và tiếp'}
               <ArrowRight />
             </Button>
@@ -209,7 +226,17 @@ export function WelcomePage() {
                 onRefresh={() => onboarding.refetch()}
               />
             )}
-            {/* Bước 5 (FE#468): mời Nhân viên kho sớm để họ đếm ở bước 7 */}
+            {step.key === 'fee_config' &&
+              (feeShopId ? (
+                <FeeStep shopId={feeShopId} onBusyChange={setBusy} onSaved={() => void advance('fee_config')} />
+              ) : step.done ? (
+                <AlertMessage severity="success">Gian hàng đã có phí sàn đang áp dụng. Bấm Tiếp để sang bước sau.</AlertMessage>
+              ) : (
+                <AlertMessage severity="warning">
+                  Chưa có gian hàng đang thiết lập. Quay lại bước Kết nối gian hàng để nối một gian hàng, hoặc tải lại trang.
+                </AlertMessage>
+              ))}
+            {/* Bước 5 (FE#468): mời Nhân viên kho sớm để họ đếm ở bước Tồn đầu kỳ */}
             {step.key === 'stock_sync' && (
               <InviteWarehouseActions label="Nhờ người khác đếm tồn đầu kỳ ở bước sau?" className="mt-3" />
             )}
@@ -303,11 +330,100 @@ function StepBody({ step, total, children }: { step: WizardStep; total: number; 
   );
 }
 
+/**
+ * Bước 1: hồ sơ công ty kèm Thuế (onboarding 09/12/2026). "Lưu và tiếp" kiểm ô thuế trước, lưu hồ sơ, rồi lưu loại hình và
+ * biểu thuế qua `POST /finance/configs/quick` (chỉ khi khác bản đang áp dụng, tránh sinh phiên bản mới mỗi lần bấm).
+ */
 function ProfileStep({ onSaved, onBusyChange }: { onSaved: () => void; onBusyChange: (busy: boolean) => void }) {
   const profile = useCompanyProfile();
-  if (profile.isPending) return <Skeleton className="h-64 w-full" />;
+  const regime = useActiveConfig('tax_regime');
+  const rules = useActiveConfig('tax_rules');
+  const quick = useQuickConfig();
+  const [tax, setTax] = useState<TaxFormValues | null>(null);
+  const [taxErrors, setTaxErrors] = useState<TaxFormErrors>({});
+  const [taxFailure, setTaxFailure] = useState<string | null>(null);
+  const [formBusy, setFormBusy] = useState(false);
+  const currentRegime = regime.data?.items[0]?.payload ?? null;
+  const currentRules = rules.data?.items[0]?.payload ?? null;
+
+  useEffect(() => {
+    if (tax || regime.isPending || rules.isPending) return;
+    setTax(taxFormFrom(currentRegime, currentRules));
+  }, [tax, regime.isPending, rules.isPending, currentRegime, currentRules]);
+  useEffect(() => onBusyChange(formBusy || quick.isPending), [formBusy, quick.isPending, onBusyChange]);
+  const onFormBusy = useCallback((b: boolean) => setFormBusy(b), []);
+
+  if (profile.isPending || !tax) return <Skeleton className="h-64 w-full" />;
   if (profile.isError) return <AlertMessage severity="error">{problemMessage(profile.error)}</AlertMessage>;
-  return <ProfileForm profile={profile.data} onSaved={onSaved} formId={PROFILE_FORM_ID} hideActions onBusyChange={onBusyChange} />;
+
+  // Ô thuế sai thì không lưu cả hồ sơ: chặn submit của form hồ sơ trước khi react-hook-form nhận
+  const checkTax = (e: FormEvent) => {
+    const out = taxPayloads(tax, currentRules);
+    if (out.ok) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setTaxErrors(out.errors);
+    const first = Object.keys(out.errors)[0];
+    // Ô lỗi mới có `aria-invalid` sau lần vẽ kế: đặt con trỏ sau khi React vẽ xong
+    setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-testid="tax-section"] ${first === 'regime' ? 'fieldset' : '[aria-invalid="true"]'}`)?.focus();
+    }, 0);
+  };
+
+  const saveTax = async () => {
+    setTaxFailure(null);
+    const out = taxPayloads(tax, currentRules);
+    if (!out.ok) return setTaxErrors(out.errors);
+    try {
+      const results: Awaited<ReturnType<typeof quick.mutateAsync>>[] = [];
+      if (currentRegime?.regime !== out.regime.regime) results.push(await quick.mutateAsync({ kind: 'tax_regime', payload: out.regime }));
+      const r = currentRules ?? {};
+      const sameRules =
+        currentRules !== null &&
+        (['vatPct', 'pitPct', 'outputVatPct'] as const).every((k) => r[k] === out.rules[k]) &&
+        JSON.stringify(r.milestones ?? []) === JSON.stringify(out.rules.milestones);
+      if (!sameRules) results.push(await quick.mutateAsync({ kind: 'tax_rules', payload: out.rules }));
+      // Wizard không có bước duyệt (Thành 09/12/2026); BE vẫn có thể dừng ở chờ duyệt nếu người gọi không tự duyệt được
+      if (results.some((c) => c.status !== 'active')) {
+        setTaxFailure('Đã lưu nhưng cấu hình thuế đang chờ duyệt nên chưa áp dụng. Xem ở Tài chính › Cấu hình phí sàn và thuế.');
+        return;
+      }
+      onSaved();
+    } catch (e) {
+      const p = getProblem(e);
+      setTaxFailure(
+        p?.code === 'config_pending' ? 'Đang có một bản cấu hình thuế chờ duyệt. Xem ở Tài chính › Cấu hình phí sàn và thuế.' : `Chưa lưu được thuế. ${problemMessage(e)}`,
+      );
+    }
+  };
+
+  return (
+    <div className="grid gap-4" onSubmitCapture={checkTax}>
+      <ProfileForm profile={profile.data} onSaved={() => void saveTax()} formId={PROFILE_FORM_ID} hideActions onBusyChange={onFormBusy} />
+      {taxFailure && (
+        <AlertMessage severity="error" alert>
+          {taxFailure}
+        </AlertMessage>
+      )}
+      <TaxSection
+        values={tax}
+        errors={taxErrors}
+        disabled={quick.isPending}
+        onChange={(next, changed) => {
+          setTax(next);
+          if (taxErrors[changed] || changed === 'regime') setTaxErrors({});
+        }}
+      />
+    </div>
+  );
+}
+
+/** Bước Phí sàn trong wizard: đọc sàn của gian hàng đang thiết lập rồi dùng form chung `FeeConfigStep` */
+function FeeStep({ shopId, onSaved, onBusyChange }: { shopId: string; onSaved: () => void; onBusyChange: (busy: boolean) => void }) {
+  const shop = useShop(shopId);
+  if (shop.isPending) return <Skeleton className="h-64 w-full" />;
+  if (!shop.data) return <AlertMessage severity="error">{problemMessage(shop.error)}</AlertMessage>;
+  return <FeeConfigStep shop={shop.data} formId={FEE_FORM_ID} onSaved={onSaved} onBusyChange={onBusyChange} />;
 }
 
 /** Xong hết bước bắt buộc của người xem: việc tuỳ chọn (chỉ nhãn, không lối ra) */

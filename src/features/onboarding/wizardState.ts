@@ -4,13 +4,17 @@
  */
 import type { Onboarding, OnboardingItem, OnboardingKey } from '@/types/onboarding';
 
-/** Thứ tự bảy bước bắt buộc (Documents/21 mục 23); chữ là tên trên thanh bước (design v2.html, STEPS) */
+/**
+ * Tám bước bắt buộc (Documents/21 mục 23); chữ là tên trên thanh bước (design v2.html, STEPS; Phí sàn thêm 09/12/2026,
+ * design onboarding-8-buoc.html). Thứ tự hiện theo BE trả.
+ */
 export const WIZARD_STEP_LABELS = {
   company_profile: 'Hồ sơ công ty',
   connect_shop: 'Kết nối gian hàng',
   link_skus: 'Liên kết SKU sàn',
   assign_groups: 'Danh mục sản phẩm',
   stock_sync: 'Đồng bộ tồn lần đầu',
+  fee_config: 'Phí sàn',
   order_cutoff: 'Đồng bộ đơn từ thời điểm nào',
   opening_stock: 'Tồn đầu kỳ',
 } as const satisfies Partial<Record<OnboardingKey, string>>;

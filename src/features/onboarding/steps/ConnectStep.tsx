@@ -15,6 +15,7 @@ import { failureScreen, type ConnectFailure } from '@/features/channel/connectFa
 import { useStartConnect } from '@/features/channel/useStartConnect';
 import { markWelcome } from '@/features/company/welcomeFlow';
 import { shopDisplayName } from '@/features/channel/shopList';
+import { SellingReadinessList } from '@/features/channel/SellingReadinessList';
 
 const methodsOf = (p: ShopPlatform) => (p.methods?.length ? p.methods : ['oauth']);
 
@@ -159,6 +160,12 @@ function ShopCard({
           Ngắt, nối gian hàng khác
         </Button>
       </span>
+      {/* Điều kiện bán trên sàn (onboarding 09/12/2026): chưa đạt vẫn đi tiếp được, chặn ở Hoàn tất thiết lập gian hàng */}
+      {!lost && (
+        <div className="basis-full">
+          <SellingReadinessList shop={shop} />
+        </div>
+      )}
     </div>
   );
 }

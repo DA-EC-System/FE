@@ -17,6 +17,7 @@ const KEYS: OnboardingKey[] = [
   'link_skus',
   'assign_groups',
   'stock_sync',
+  'fee_config',
   'order_cutoff',
   'opening_stock',
   'first_product',
@@ -26,7 +27,7 @@ const KEYS: OnboardingKey[] = [
 const fresh: Onboarding = {
   items: KEYS.map((k) => item(k)),
   done: 0,
-  total: 7,
+  total: 8,
   completedAt: null,
   next: { key: 'company_profile', mine: true },
   mustWizard: true,
@@ -43,6 +44,7 @@ describe('onboardingSteps (US-CT-13, dải và bảng ở Tổng quan)', () => {
       '/c/c1/channel/shops',
       '/c/c1/channel/shops',
       '/c/c1/channel/shops',
+      '/c/c1/channel/shops',
       '/c/c1/inventory/documents/new?type=stocktake',
       '/c/c1/catalog/products/new',
       '/c/c1/admin/staff',
@@ -50,7 +52,7 @@ describe('onboardingSteps (US-CT-13, dải và bảng ở Tổng quan)', () => {
     ]);
   });
 
-  it('bốn mục thiết lập gian hàng có ref thì tới trang thiết lập của gian hàng đó; phiếu đầu kỳ đang mở thì tới phiếu', () => {
+  it('năm mục thiết lập gian hàng (kể cả Phí sàn) có ref thì tới trang thiết lập của gian hàng đó; phiếu đầu kỳ đang mở thì tới phiếu', () => {
     const shop = { type: 'shop' as const, id: 's9' };
     const steps = onboardingSteps(
       {
@@ -59,6 +61,7 @@ describe('onboardingSteps (US-CT-13, dải và bảng ở Tổng quan)', () => {
           item('link_skus', { ref: shop }),
           item('assign_groups', { ref: shop }),
           item('stock_sync', { ref: shop }),
+          item('fee_config', { ref: shop }),
           item('order_cutoff', { ref: shop }),
           item('opening_stock', { ref: { type: 'stock_document', id: 'd7' } }),
         ],
@@ -66,6 +69,7 @@ describe('onboardingSteps (US-CT-13, dải và bảng ở Tổng quan)', () => {
       C,
     );
     expect(steps.map((s) => s.to)).toEqual([
+      '/c/c1/channel/shops/s9/setup',
       '/c/c1/channel/shops/s9/setup',
       '/c/c1/channel/shops/s9/setup',
       '/c/c1/channel/shops/s9/setup',
@@ -81,7 +85,7 @@ describe('onboardingSteps (US-CT-13, dải và bảng ở Tổng quan)', () => {
 
   it('tách mục bắt buộc và mục tuỳ chọn', () => {
     const steps = onboardingSteps(fresh, C);
-    expect(requiredSteps(steps)).toHaveLength(7);
+    expect(requiredSteps(steps)).toHaveLength(8);
     expect(optionalSteps(steps).map((s) => s.key)).toEqual(['first_product', 'invite_staff', 'enable_report']);
   });
 });

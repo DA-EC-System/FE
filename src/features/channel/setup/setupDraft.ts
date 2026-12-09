@@ -142,15 +142,20 @@ export function stockTotals(rows: StockRow[]): StockTotals {
 
 // ---------- Bước 6: Hoàn tất ----------
 
-/** Bước wizard chứa ô lỗi; `order_cutoff` là bước 6 (lỗi chung lúc hoàn tất) */
-export type SetupStepKey = DraftStep | 'order_cutoff';
+/**
+ * Bước wizard chứa ô lỗi; `order_cutoff` là bước 7 (lỗi chung lúc hoàn tất). `fee_config` (Phí sàn) và `connect_shop` (sàn
+ * báo chưa bán được) là hai lý do chặn hoàn tất thêm 09/12/2026.
+ */
+export type SetupStepKey = DraftStep | 'order_cutoff' | 'fee_config' | 'connect_shop';
 
 /** Tên bước để báo lỗi hoàn tất */
 export const SETUP_STEP_NAMES: Record<SetupStepKey, string> = {
+  connect_shop: 'Bước 2 Kết nối gian hàng',
   link_skus: 'Bước 3 Liên kết SKU sàn',
   assign_groups: 'Bước 4 Danh mục sản phẩm',
   stock_sync: 'Bước 5 Đồng bộ tồn lần đầu',
-  order_cutoff: 'Bước 6 Đồng bộ đơn từ thời điểm nào',
+  fee_config: 'Bước 6 Phí sàn',
+  order_cutoff: 'Bước 7 Đồng bộ đơn từ thời điểm nào',
 };
 
 export interface SetupIssue {
@@ -173,7 +178,7 @@ const MISSING_STEP: Record<string, SetupStepKey> = {
  * SKU sàn (bản sao SKU sàn chưa tải xong).
  */
 export function setupIssues(
-  problem: { code?: string; errors?: Record<string, string>; missing?: string[] } | undefined,
+  problem: { code?: string; detail?: string; errors?: Record<string, string>; missing?: string[]; checks?: { ok: boolean; message: string }[] } | undefined,
   draft: SetupDraft | null,
 ): SetupIssue[] {
   if (!problem) return [];
@@ -185,6 +190,18 @@ export function setupIssues(
     }
   }
   // BE đọc SKU sàn từ bản sao, chưa có bản sao thì đã tự xếp lượt tải (§18.7.5): mở bước Liên kết SKU sàn để chờ tải xong
+  // Hoàn tất cần phí sàn đang áp dụng và sàn không báo chưa bán được (onboarding 09/12/2026, Documents/21 §18.7.5)
+  if (problem.code === 'fee_not_configured') {
+    issues.push({ step: 'fee_config', rowKey: null, message: 'Gian hàng chưa có phí sàn đang áp dụng. Nhập phí sàn rồi bấm Hoàn tất lại.' });
+  }
+  if (problem.code === 'shop_not_ready_to_sell') {
+    const failed = (problem.checks ?? []).filter((c) => !c.ok).map((c) => c.message);
+    issues.push({
+      step: 'connect_shop',
+      rowKey: null,
+      message: failed.length ? `Sàn báo gian hàng chưa bán được: ${failed.join(' ')}` : (problem.detail ?? 'Sàn báo gian hàng chưa bán được.'),
+    });
+  }
   if (problem.code === 'remote_skus_not_synced') {
     issues.push({ step: 'link_skus', rowKey: null, message: 'Commerio đang tải danh sách SKU trên sàn. Mở bước này, chờ tải xong rồi bấm Hoàn tất lại.' });
   }

@@ -32,14 +32,18 @@ import { useFinishSetup } from './setup/useFinishSetup';
 import { useGroupStep } from './setup/useGroupStep';
 import { useSetupDraft } from './setup/useSetupDraft';
 import { SkuLinkList } from './skuLink/SkuLinkList';
+import { SellingReadinessList } from './SellingReadinessList';
+import { FeeConfigStep } from '@/features/finance/FeeConfigStep';
 
-/** Các bước của trang thiết lập gian hàng, cùng thứ tự bước 3–6 của wizard onboarding (FE#468) */
-type SetupStep = 'match' | 'groups' | 'opening' | 'cutoff' | 'run';
-const PATH: readonly SetupStep[] = ['match', 'groups', 'opening', 'cutoff', 'run'];
+/** Các bước của trang thiết lập gian hàng, cùng thứ tự bước 3–7 của wizard onboarding (FE#468; Phí sàn thêm 09/12/2026) */
+type SetupStep = 'match' | 'groups' | 'opening' | 'fee' | 'cutoff' | 'run';
+const PATH: readonly SetupStep[] = ['match', 'groups', 'opening', 'fee', 'cutoff', 'run'];
+const FEE_FORM_ID = 'shop-setup-fee-form';
 const STEP_META: Record<SetupStep, StatusMeta> = {
   match: { label: 'Liên kết SKU sàn', variant: 'outline' },
   groups: { label: 'Danh mục sản phẩm', variant: 'outline' },
   opening: { label: 'Đồng bộ tồn lần đầu', variant: 'outline' },
+  fee: { label: 'Phí sàn', variant: 'outline' },
   cutoff: { label: 'Đồng bộ đơn từ', variant: 'outline' },
   run: { label: 'Chạy nền', variant: 'outline' },
 };
@@ -49,7 +53,10 @@ const ISSUE_STEP: Record<SetupIssue['step'], SetupStep> = {
   link_skus: 'match',
   assign_groups: 'groups',
   stock_sync: 'opening',
+  fee_config: 'fee',
   order_cutoff: 'cutoff',
+  // Sàn báo chưa bán được: điều kiện hiện ngay ở bước Đồng bộ đơn (Kiểm tra lại, Mở Seller Center)
+  connect_shop: 'cutoff',
 };
 
 const STEP_HELP: Record<Exclude<SetupStep, 'run'>, string> = {
@@ -59,6 +66,7 @@ const STEP_HELP: Record<Exclude<SetupStep, 'run'>, string> = {
     'Mỗi sản phẩm sẽ tạo từ sàn cần một danh mục sản phẩm. Danh mục dùng để quản lý, lọc, gợi ý giá và ngưỡng tồn trong Commerio; không đổi gì trên sàn.',
   opening:
     'Tồn trên sàn lúc kết nối có thể khác số có thể bán ở Commerio. Chọn đồng bộ tồn Commerio lên sàn, hoặc kiểm kho trước rồi mới đồng bộ.',
+  fee: 'Phí sàn thu trên mỗi đơn. Commerio dùng để tính giá bán và lãi; gian hàng chưa có phí sàn đang áp dụng thì chưa hoàn tất thiết lập và chưa đăng bán được.',
   cutoff:
     'Đồng bộ đơn từ là thời điểm Commerio bắt đầu lấy đơn của gian hàng. Đơn đặt trước thời điểm này đã xử lý trên sàn nên không đồng bộ về, tránh tạm giữ tồn sai.',
 };
@@ -84,6 +92,7 @@ export function ShopSetupPage() {
   const finish = useFinishSetup(shopId, state);
   const connector = useStartConnect();
   const [resumed, setResumed] = useState(false);
+  const [feeBusy, setFeeBusy] = useState(false);
   const [issues, setIssues] = useState<SetupIssue[]>([]);
   const [focus, setFocus] = useState<{ key: string | null; nonce: number }>({ key: null, nonce: 0 });
   // Đổi bước thì bỏ báo lỗi của lần bấm trước, để lỗi cũ không nằm lại ở bước khác
@@ -99,8 +108,9 @@ export function ShopSetupPage() {
     if (resumed || !state.view.data) return;
     setResumed(true);
     const c = draft?.confirmed;
-    setStepRaw(!c?.link_skus ? 'match' : !c.assign_groups ? 'groups' : !c.stock_sync ? 'opening' : 'cutoff');
-  }, [resumed, state.view.data, draft]);
+    const feeReady = Boolean(shop.data?.feeConfigId);
+    setStepRaw(!c?.link_skus ? 'match' : !c.assign_groups ? 'groups' : !c.stock_sync ? 'opening' : !feeReady ? 'fee' : 'cutoff');
+  }, [resumed, state.view.data, draft, shop.data?.feeConfigId]);
 
   if (shop.isLoading) return <PageSpinner />;
   if (shop.data && !connecting && !done && !finish.pending) return <Navigate to={ROUTES.company.shop(companyId, shopId)} replace />;
@@ -231,23 +241,33 @@ export function ShopSetupPage() {
               </>
             ) : step === 'opening' ? (
               <StockSyncStep shopId={s.id} state={state} firstShop={firstShop} needDays={needDays} />
+            ) : step === 'fee' ? (
+              // Dùng lại đúng bước Phí sàn của wizard (dot-09-12 #5); lưu ngay, không vào nháp
+              <FeeConfigStep shop={s} formId={FEE_FORM_ID} onBusyChange={setFeeBusy} onSaved={() => setStep('cutoff')} />
             ) : (
-              <CutoffStep
-                state={state}
-                finish={finish}
-                proposedCutoffAt={state.view.data.proposedCutoffAt}
-                returnNote={returnWindowNote(s.capabilities, platformName)}
-                onGoTo={goTo}
-              />
+              <>
+                <SellingReadinessList shop={s} />
+                <CutoffStep
+                  state={state}
+                  finish={finish}
+                  proposedCutoffAt={state.view.data.proposedCutoffAt}
+                  returnNote={returnWindowNote(s.capabilities, platformName)}
+                  onGoTo={goTo}
+                />
+              </>
             )}
-            <DraftSavedLine state={state} />
+            {step !== 'fee' && <DraftSavedLine state={state} />}
           </CardContent>
           <CardFooter className="flex-wrap justify-between gap-3 border-t pt-4">
-            <Button variant="outline" disabled={idx === 0 || finish.pending} onClick={() => setStep(PATH[idx - 1])}>
+            <Button variant="outline" disabled={idx === 0 || finish.pending || feeBusy} onClick={() => setStep(PATH[idx - 1])}>
               Quay lại
             </Button>
             {why && <span className="min-w-0 flex-1 text-sm text-muted-foreground">{why}</span>}
-            {step === 'cutoff' ? (
+            {step === 'fee' ? (
+              <Button type="submit" form={FEE_FORM_ID} disabled={feeBusy}>
+                {feeBusy ? 'Đang lưu…' : 'Lưu và tiếp'}
+              </Button>
+            ) : step === 'cutoff' ? (
               <Button disabled={finish.pending || state.saving || state.conflict} onClick={() => void finishNow()}>
                 <Check />
                 {finish.pending ? 'Đang hoàn tất...' : 'Hoàn tất thiết lập gian hàng'}

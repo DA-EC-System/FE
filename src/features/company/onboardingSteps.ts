@@ -15,12 +15,13 @@ export interface OnboardingStep {
 }
 
 const TEXT: Record<OnboardingKey, { label: string; hint: string; action: string }> = {
-  company_profile: { label: 'Hồ sơ công ty', hint: 'Địa chỉ và người chịu trách nhiệm, in trên chứng từ.', action: 'Điền hồ sơ' },
+  company_profile: { label: 'Hồ sơ công ty', hint: 'Địa chỉ, người chịu trách nhiệm và thuế của công ty.', action: 'Điền hồ sơ' },
   invite_staff: { label: 'Mời nhân viên', hint: 'Tạo link mời để nhân viên vào làm cùng.', action: 'Mời nhân viên' },
   connect_shop: { label: 'Kết nối gian hàng', hint: `Nối gian hàng ${supportedPlatformNames('hoặc')}.`, action: 'Kết nối gian hàng' },
   link_skus: { label: 'Liên kết SKU sàn', hint: 'Nối SKU đang bán trên sàn với SKU kho, hoặc tạo SKU kho từ sàn.', action: 'Liên kết SKU' },
   assign_groups: { label: 'Danh mục sản phẩm', hint: 'Chọn danh mục cho sản phẩm tạo từ sàn.', action: 'Chọn danh mục' },
   stock_sync: { label: 'Đồng bộ tồn lần đầu', hint: 'Chọn cách đưa tồn của Commerio lên sàn.', action: 'Đồng bộ tồn' },
+  fee_config: { label: 'Phí sàn', hint: 'Phí sàn thu trên mỗi đơn, dùng để tính giá bán và lãi.', action: 'Nhập phí sàn' },
   order_cutoff: { label: 'Đồng bộ đơn từ thời điểm nào', hint: 'Chọn mốc lấy đơn rồi hoàn tất thiết lập gian hàng.', action: 'Hoàn tất thiết lập' },
   first_product: { label: 'Sản phẩm đầu tiên', hint: 'Tạo sản phẩm và biến thể để bán.', action: 'Tạo sản phẩm' },
   opening_stock: { label: 'Tồn đầu kỳ', hint: 'Kiểm kê số hàng đang có trong kho.', action: 'Kiểm kê tồn đầu' },
@@ -39,8 +40,9 @@ function target(item: OnboardingItem, companyId: string): string {
     case 'link_skus':
     case 'assign_groups':
     case 'stock_sync':
+    case 'fee_config':
     case 'order_cutoff':
-      // Từ dải ở Tổng quan, bốn mục thiết lập gian hàng tới trang thiết lập (Documents/21 mục 23)
+      // Từ dải ở Tổng quan, năm mục thiết lập gian hàng tới trang thiết lập (Documents/21 mục 23)
       return item.ref?.type === 'shop' ? c.shopSetup(companyId, item.ref.id) : c.shops(companyId);
     case 'first_product':
       return c.catalogNew(companyId);

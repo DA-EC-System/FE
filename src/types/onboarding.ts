@@ -3,13 +3,17 @@
  * riêng `completedAt` là cờ đặt một lần qua `POST /onboarding/complete`.
  */
 
-/** Bảy mục bắt buộc theo thứ tự làm (các bước của `/welcome`), rồi ba mục tuỳ chọn (đổi 24/11/2026) */
+/**
+ * Tám mục bắt buộc theo thứ tự làm (các bước của `/welcome`), rồi ba mục tuỳ chọn (đổi 24/11/2026; thêm `fee_config` và
+ * thuế trong `company_profile` 09/12/2026)
+ */
 export type OnboardingKey =
   | 'company_profile'
   | 'connect_shop'
   | 'link_skus'
   | 'assign_groups'
   | 'stock_sync'
+  | 'fee_config'
   | 'order_cutoff'
   | 'opening_stock'
   | 'first_product'
