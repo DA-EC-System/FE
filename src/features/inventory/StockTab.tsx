@@ -40,7 +40,7 @@ export function StockTab() {
   const can = useCan();
   const canReorder = can(PERMISSIONS.reorderManage);
   const canCost = can(PERMISSIONS.costView);
-  // Thêm vào đơn đặt hàng nhập chỉ khi bật Nhập hàng và có quyền lập đơn
+  // Thêm vào đề nghị nhập hàng chỉ khi bật Nhập hàng và có quyền lập đề nghị
   const purchasingOn = useModuleEnabled('purchasing');
   const canRequest = purchasingOn && can(PERMISSIONS.purchaseRequestManage);
   const navigate = useNavigate();

@@ -68,7 +68,7 @@ export function AddToRequestDialog({
     const n = Number(qty.trim());
     const next = {
       quantity: !qty.trim() ? 'Nhập số lượng' : !Number.isInteger(n) || n < 1 ? 'Số lượng là số nguyên từ 1' : undefined,
-      supplierId: chosen === NEW_DRAFT && !supplierId ? 'Chọn NCC cho đơn mới' : undefined,
+      supplierId: chosen === NEW_DRAFT && !supplierId ? 'Chọn NCC cho đề nghị mới' : undefined,
     };
     setErrs(next);
     setError(null);
@@ -101,10 +101,10 @@ export function AddToRequestDialog({
         </DialogHeader>
         {error && <AlertMessage severity="error">{error}</AlertMessage>}
         <div className="grid gap-1.5">
-          <Label htmlFor="add-target">Đặt hàng nhập</Label>
+          <Label htmlFor="add-target">Đề nghị nhập hàng</Label>
           <Select value={chosen} onValueChange={setTarget} disabled={loadingDrafts}>
             <SelectTrigger id="add-target" className="w-full" aria-invalid={Boolean(errs.target)}>
-              {loadingDrafts ? <span className="text-muted-foreground">Đang tải đơn nháp…</span> : <SelectValue />}
+              {loadingDrafts ? <span className="text-muted-foreground">Đang tải đề nghị nháp…</span> : <SelectValue />}
             </SelectTrigger>
             <SelectContent>
               {drafts.map((d) => (
@@ -159,7 +159,7 @@ export function AddToRequestDialog({
             Huỷ
           </Button>
           <Button disabled={mut.isPending || loadingDrafts} onClick={submit}>
-            {mut.isPending ? 'Đang thêm...' : 'Thêm vào đơn'}
+            {mut.isPending ? 'Đang thêm...' : 'Thêm vào đề nghị'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -137,8 +137,8 @@ const MESSAGES: Record<string, string> = {
   decision_made: 'Phiếu đã chọn cách xử lý hàng rồi.',
   // FE#17, lib/machines/purchasing.ts
   all_lines_excluded: 'Đề nghị nhập hàng phải còn ít nhất một dòng không bị loại.',
-  has_receipts: 'Đơn đã có phiếu nhập kho nên không huỷ được. Dùng Đóng đơn thiếu hàng nếu NCC không giao tiếp.',
-  receipt_counting: 'Còn phiếu nhập kho đang kiểm. Nhập kho hoặc huỷ phiếu đó trước khi đóng đơn thiếu hàng.',
+  has_receipts: 'Đề nghị đã có phiếu nhập kho nên không huỷ được. Dùng Đóng đề nghị thiếu hàng nếu NCC không giao tiếp.',
+  receipt_counting: 'Còn phiếu nhập kho đang kiểm. Nhập kho hoặc huỷ phiếu đó trước khi đóng đề nghị thiếu hàng.',
   has_shortage: 'Phiếu còn thiếu hàng. Bấm Nhập kho, báo thiếu.',
   supplier_required: 'Chọn nhà cung cấp trước khi gửi duyệt.',
   invalid_period: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.',
@@ -146,7 +146,7 @@ const MESSAGES: Record<string, string> = {
   resolution_recorded: 'Phiếu đã có cách xử lý thiếu rồi.',
   refund_required: 'Nhập số tiền nhà cung cấp hoàn.',
   cancel_decision_required: 'Chọn cách xử lý hàng: nhập lại tồn hoặc lập phiếu xuất huỷ.',
-  follow_up_invalid: 'Không tìm thấy phiếu nhập kho giao bù của cùng đơn đặt hàng.',
+  follow_up_invalid: 'Không tìm thấy phiếu nhập kho giao bù của cùng đề nghị nhập hàng.',
   supplier_inactive: 'Nhà cung cấp đã ngừng giao dịch.',
   // FE#60, lib/machines/returns.ts
   not_marketplace: 'Chỉ yêu cầu trả hàng từ sàn mới do sàn xử lý với người mua.',

@@ -702,7 +702,7 @@ export function GoodsReceiptPage() {
       <SecondPersonDialog
         open={Boolean(confirmText)}
         title={`${confirmLabel} ${receipt.number}?`}
-        // API chưa trả tên người lập đơn đặt hàng (chỉ có requestCreatedById); hiện số đơn với nhãn đúng thay vì gắn số vào nhãn "Người lập"
+        // API chưa trả tên người lập đề nghị nhập hàng (chỉ có requestCreatedById); hiện số đề nghị với nhãn đúng thay vì gắn số vào nhãn "Người lập"
         ownerLabel="Đề nghị nhập hàng"
         createdByName={receipt.request.number}
         selfApproval={receipt.requestCreatedById === actor.accountId}

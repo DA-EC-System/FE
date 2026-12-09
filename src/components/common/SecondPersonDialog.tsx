@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 
 interface SecondPersonDialogProps {
   open: boolean;
-  /** Ví dụ "Duyệt đơn đặt hàng nhập PR-0012" */
+  /** Ví dụ "Duyệt đề nghị nhập hàng PR-0012" */
   title: string;
   /** Người lập chứng từ */
   createdByName: string;

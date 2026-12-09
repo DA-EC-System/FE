@@ -80,7 +80,7 @@ const ACTION_CONFIRM: Partial<Record<SupplierReturnAction, { title: string; mess
   },
   record_replaced: {
     title: 'Ghi NCC đổi hàng',
-    message: 'Phiếu kết thúc. Sau đó tạo đơn đặt hàng đổi (điền sẵn từ phiếu này) để kho nhập hàng đổi như một lần nhập hàng.',
+    message: 'Phiếu kết thúc. Sau đó tạo đề nghị nhập hàng đổi (điền sẵn từ phiếu này) để kho nhập hàng đổi như một lần nhập hàng.',
   },
   record_rejected: {
     title: 'Ghi NCC từ chối',
@@ -290,7 +290,7 @@ export function SupplierReturnPage() {
       <PageHeader
         title={ret ? `Phiếu trả hàng NCC ${ret.number}` : 'Tạo phiếu trả hàng NCC'}
         subtitle="Trả hàng trong khu Hàng lỗi/chờ kiểm về NCC."
-        help="Chọn hàng trong khu Hàng lỗi/chờ kiểm rồi gửi duyệt. CEO duyệt thì hàng được xuất khỏi kho để trả NCC. Sau đó một người khác (không phải người gửi) ghi kết quả NCC trả lời: hoàn tiền, đổi hàng hoặc từ chối nhận. NCC đổi hàng thì bấm “Tạo đơn đặt hàng đổi” ngay trên phiếu này."
+        help="Chọn hàng trong khu Hàng lỗi/chờ kiểm rồi gửi duyệt. CEO duyệt thì hàng được xuất khỏi kho để trả NCC. Sau đó một người khác (không phải người gửi) ghi kết quả NCC trả lời: hoàn tiền, đổi hàng hoặc từ chối nhận. NCC đổi hàng thì bấm “Tạo đề nghị nhập hàng đổi” ngay trên phiếu này."
         onTour={startTour}
         action={
           <div className="flex flex-wrap gap-2" data-guide="sr-actions">
@@ -307,7 +307,7 @@ export function SupplierReturnPage() {
             {canReplace && ret && (
               <Button data-guide="sr-replace" onClick={() => navigate(ROUTES.company.purchaseRequestNew(companyId, ret.id))}>
                 <FilePlus2 />
-                Tạo đơn đặt hàng đổi
+                Tạo đề nghị nhập hàng đổi
               </Button>
             )}
             {(isNew ? options.filter((o) => o.transition.action === 'submit') : options).map(({ transition: t, blocked }) => {
@@ -374,7 +374,7 @@ export function SupplierReturnPage() {
               <Info label="Người gửi NCC">{ret.sentAt ? `${ret.sentBy} · ${formatDateTime(ret.sentAt)}` : '—'}</Info>
               {ret.refundAmount !== null && <Info label="Tiền NCC hoàn">{formatCurrency(ret.refundAmount)}</Info>}
               {ret.replacementRequest && (
-                <Info label="Đơn đặt hàng đổi">
+                <Info label="Đề nghị nhập hàng đổi">
                   <DocLink companyId={companyId} docRef={ret.replacementRequest} />
                 </Info>
               )}
