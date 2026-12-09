@@ -1085,7 +1085,7 @@ function SalesTable({
                       {l.status === 'push_failed' && l.pushError && <PushErrorNote companyId={companyId} row={r} can={{ product: canEditProduct, finance: canEditFinance }} />}
                     </div>
                   ) : (
-                    <span className="text-muted-foreground">Chưa lên sàn</span>
+                    <span className="text-muted-foreground">Chưa đăng bán</span>
                   )}
                 </TableCell>
               </TableRow>

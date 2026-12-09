@@ -155,7 +155,7 @@ function ProductListView({ onBulk }: { onBulk: () => void }) {
         header: 'Trạng thái',
         meta: {
           className: 'w-48',
-          help: 'Tóm tắt trạng thái các SKU của sản phẩm. "Đang bán 3/5" là 3 trên 5 SKU đang bán trên sàn. Nếu không SKU nào đang bán thì hiện trạng thái của phần lớn SKU. Nhãn phụ "Thiếu thông tin", "Listing lỗi" báo có SKU cần xử lý.',
+          help: 'Tóm tắt trạng thái các SKU của sản phẩm. "Đang bán 3/5" là 3 trên 5 SKU đang bán trên sàn. Nếu không SKU nào đang bán thì hiện trạng thái của phần lớn SKU. Nhãn phụ "Chờ hoàn thiện", "Listing lỗi" báo có SKU cần xử lý.',
         },
         cell: ({ row }) => <ParentStatus item={row.original} />,
       },

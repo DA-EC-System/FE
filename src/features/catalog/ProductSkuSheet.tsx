@@ -111,7 +111,7 @@ function ShopListings({ companyId, rows }: { companyId: string; rows: ProductLis
                 {l ? (
                   <Badge variant={LISTING_STATUS_VARIANTS[l.status]}>{LISTING_STATUS_LABELS[l.status]}</Badge>
                 ) : (
-                  <span className="text-muted-foreground">Chưa lên sàn</span>
+                  <span className="text-muted-foreground">Chưa đăng bán</span>
                 )}
                 {l && l.stockSync !== 'synced' && (
                   <span className="block text-xs text-muted-foreground">{STOCK_SYNC_LABELS[l.stockSync]}</span>
