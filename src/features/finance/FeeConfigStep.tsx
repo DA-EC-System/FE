@@ -155,7 +155,7 @@ export function FeeConfigStep({
       setFailure({ text: 'Đã lưu nhưng cấu hình phí đang chờ duyệt nên chưa áp dụng.', pendingId: saved.id });
     } catch (err) {
       const p = getProblem(err);
-      if (p?.code === 'config_pending') setFailure({ text: 'Gian hàng đang có một bản phí sàn chờ duyệt.', pendingId: p.current?.id });
+      if (p?.code === 'config_pending') setFailure({ text: 'Gian hàng đang có một bản phí sàn chờ duyệt.', pendingId: (p.current as { id?: string } | undefined)?.id });
       else setFailure({ text: problemMessage(err) });
     }
   };
