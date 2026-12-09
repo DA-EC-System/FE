@@ -7,7 +7,7 @@ export function regroupErrorText(code: string | undefined, platform: string, fal
     case 'nothing_to_regroup':
       return `Các SKU đã nằm chung một sản phẩm trên ${platform}, không cần gom.`;
     case 'invalid_transition':
-      return 'Có SKU đang đẩy lên sàn, đang có thay đổi ngoài app hoặc đang chờ duyệt ghép. Xử lý xong rồi gom lại.';
+      return 'Có SKU đang đăng lên sàn, đang có thay đổi ngoài app hoặc đang chờ duyệt liên kết. Xử lý xong rồi gom lại.';
     case 'marketplace_unsupported':
       return `${platform} chưa cho xoá sản phẩm qua API nên app chưa gom được. Gom tay trên trang người bán của ${platform}.`;
     // shop_awaiting_stocktake, shop_awaiting_allocation: dùng câu chung của problemMessage như route đẩy

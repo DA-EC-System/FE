@@ -5,10 +5,10 @@
 //
 // Spec có ghi nhưng trả gian hàng về như cũ: yêu cầu "không quản tồn" bị từ chối; đổi ghép được duyệt thì CEO ghép lại
 // biến thể cũ (CEO tự duyệt nên BE trả 200). Ca duyệt không dùng "không quản tồn" vì BE chưa có API đưa SKU sàn đã
-// duyệt "không quản tồn" về Chưa ghép, gian hàng thử sẽ bẩn mãi. Ca 3–4 tự bỏ qua khi 20 đơn gần nhất của gian hàng
-// không có SKU người bán nào đang ghép, hoặc không còn biến thể chưa ghép để đổi sang.
+// duyệt "không quản tồn" về chưa liên kết, gian hàng thử sẽ bẩn mãi. Ca 3–4 tự bỏ qua khi 20 đơn gần nhất của gian hàng
+// không có SKU người bán nào đang liên kết, hoặc không còn biến thể chưa liên kết để đổi sang.
 // Tự bỏ qua trừ khi đặt:
-//   E2E_SAN_SHOP_ID                            gian hàng đang hoạt động, còn SKU sàn chưa ghép có SKU người bán
+//   E2E_SAN_SHOP_ID                            gian hàng đang hoạt động, còn SKU sàn chưa liên kết có SKU người bán
 //   E2E_SAN_EMAIL, E2E_SAN_PASSWORD            tài khoản CEO của công ty thử
 //   E2E_SAN_SALE_EMAIL, E2E_SAN_SALE_PASSWORD  tài khoản Sale cùng công ty
 //   E2E_SAN_DUYET_GHEP=1                       đồng ý cho spec ghi
@@ -111,25 +111,35 @@ async function skuCoDon(page: Page, auth: string): Promise<Set<string>> {
 }
 
 /** Lọc bảng biến thể theo SKU để dòng cần bấm không nằm ở trang sau */
-const timDong = (page: Page, sku: string) => page.getByPlaceholder('Tìm theo tên, SKU hoặc SKU sàn...').fill(sku);
+const timDong = (page: Page, sku: string) => page.getByPlaceholder('Tìm theo tên, SKU kho hoặc SKU sàn...').fill(sku);
 
 /** Đổi ghép SKU sàn của dòng biến thể `tu` sang biến thể `sang`, trả phản hồi POST /listings/match */
 async function doiGhepSang(page: Page, tu: DongListing, sang: DongListing): Promise<Response> {
   await timDong(page, tu.sku);
-  await dong(page, tu.variantId).getByRole('button', { name: 'Đổi ghép', exact: true }).click();
+  await dong(page, tu.variantId).getByRole('button', { name: 'Đổi liên kết', exact: true }).click();
   const hop = page.getByRole('dialog');
-  await hop.getByPlaceholder('Tìm biến thể theo tên hoặc SKU...').fill(sang.sku);
+  await hop.getByPlaceholder('Tìm SKU kho theo tên hoặc mã SKU...').fill(sang.sku);
   await hop.locator(`[id="match-${sang.variantId}"]`).click();
   const match = page.waitForResponse((r) => apiPost(r, '/listings/match'));
-  await hop.getByRole('button', { name: 'Lưu ghép', exact: true }).click();
+  await hop.getByRole('button', { name: 'Lưu liên kết', exact: true }).click();
   return match;
 }
 
 const khuSkuSan = (page: Page) => page.locator('[data-testid=remote-section]');
 
+/**
+ * Dòng SKU sàn trong danh sách Liên kết SKU của tab "SKU sàn chưa liên kết" (SkuLinkList, FE#460). Danh sách phân trang ở BE
+ * nên lọc theo SKU người bán trước. BE chỉ trả SKU `unlinked`: SKU đang chờ CEO duyệt không nằm ở đây mà ở tab Chờ duyệt
+ */
+async function dongChuaLienKet(page: Page, sellerSku: string) {
+  const ds = page.getByTestId('sku-link-list');
+  await ds.getByPlaceholder('Tìm tên, SKU người bán, mã SKU sàn...').fill(sellerSku);
+  return ds.getByTestId('sku-row').filter({ hasText: chu(sellerSku) });
+}
+
 test.describe.configure({ mode: 'serial' });
 
-test.describe('P3-BE · CEO duyệt ghép SKU (§18.6.5)', () => {
+test.describe('P3-BE · CEO duyệt liên kết SKU (§18.6.5)', () => {
   test.skip(
     !SHOP_ID || !EMAIL || !MAT_KHAU || !SALE_EMAIL || !SALE_MAT_KHAU || !CHO_GHI,
     'Thiếu E2E_SAN_SHOP_ID, tài khoản CEO/Sale hoặc E2E_SAN_DUYET_GHEP=1',
@@ -137,28 +147,33 @@ test.describe('P3-BE · CEO duyệt ghép SKU (§18.6.5)', () => {
 
   let sellerSku = '';
 
-  test('Sale đặt SKU sàn chưa ghép là không quản tồn: BE trả 202, chờ CEO duyệt', async ({ page }) => {
+  test('Sale đặt SKU sàn chưa liên kết là không quản tồn: BE trả 202, chờ CEO duyệt', async ({ page }) => {
     const companyId = await dangNhap(page, SALE_EMAIL, SALE_MAT_KHAU);
     const { remote: items } = await moTrangGhep(page, companyId);
     const sku = items.find((r) => !r.mode && !r.matchedVariantId && !r.pendingMapping && r.sellerSku);
-    test.skip(!sku, 'Gian hàng không còn SKU sàn chưa ghép có SKU người bán');
+    test.skip(!sku, 'Gian hàng không còn SKU sàn chưa liên kết có SKU người bán');
     sellerSku = sku!.sellerSku!;
 
     await page.locator('[data-testid=listing-tab-unmatched]').click();
-    const dong = khuSkuSan(page).locator('tr', { hasText: chu(sellerSku) });
-    await dong.getByRole('button', { name: 'Ghép với biến thể', exact: true }).click();
+    const dongMo = await dongChuaLienKet(page, sellerSku);
+    // Nút mở hộp chọn đổi chữ theo gợi ý của BE: gợi ý chắc chắn "Chọn khác", gợi ý theo tên "Xem gợi ý", không gợi ý "Chọn SKU kho"
+    await dongMo.getByRole('button', { name: /^(Chọn khác|Xem gợi ý|Chọn SKU kho)$/ }).click();
     const hop = page.getByRole('dialog');
-    await hop.getByRole('radio', { name: /Không quản tồn/ }).click();
+    await hop.getByRole('radio', { name: /Không quản lý tồn/ }).click();
     const match = page.waitForResponse((r) => apiPost(r, '/listings/match'));
-    await hop.getByRole('button', { name: 'Lưu ghép', exact: true }).click();
+    await hop.getByRole('button', { name: 'Lưu liên kết', exact: true }).click();
     expect((await match).status()).toBe(202);
-    await toast(page, `Đã gửi CEO duyệt ghép SKU sàn ${sellerSku}`);
+    await toast(page, `Đã gửi CEO duyệt liên kết SKU sàn ${sellerSku}`);
+    // Chờ duyệt thì rời danh sách chưa liên kết, sang tab Chờ duyệt liên kết
+    await expect(dongMo).toHaveCount(0);
+    await page.locator('[data-testid=listing-tab-pending]').click();
+    const dong = khuSkuSan(page).locator('tr', { hasText: chu(sellerSku) });
     await expect(dong.getByTestId('pending-mapping')).toBeVisible();
     // Sale không có quyền duyệt
-    await expect(dong.getByRole('button', { name: /^(Duyệt ghép|Từ chối ghép)$/ })).toHaveCount(0);
+    await expect(dong.getByRole('button', { name: /^(Duyệt liên kết|Từ chối liên kết)$/ })).toHaveCount(0);
   });
 
-  test('CEO thấy yêu cầu ở tab Chờ duyệt, từ chối kèm lý do: SKU sàn về lại Chưa ghép', async ({ page }) => {
+  test('CEO thấy yêu cầu ở tab Chờ duyệt liên kết, từ chối kèm lý do: SKU sàn về lại SKU sàn chưa liên kết', async ({ page }) => {
     test.skip(!sellerSku, 'Bước Sale xin ghép chưa chạy');
     const companyId = await dangNhap(page, EMAIL, MAT_KHAU);
     const { remote: items } = await moTrangGhep(page, companyId);
@@ -167,22 +182,23 @@ test.describe('P3-BE · CEO duyệt ghép SKU (§18.6.5)', () => {
     await page.locator('[data-testid=listing-tab-pending]').click();
     const dong = khuSkuSan(page).locator('tr', { hasText: chu(sellerSku) });
     await expect(dong.getByTestId('pending-mapping')).toHaveText('Chờ CEO duyệt');
-    await dong.getByRole('button', { name: 'Từ chối ghép', exact: true }).click();
+    await dong.getByRole('button', { name: 'Từ chối liên kết', exact: true }).click();
     const hop = page.getByRole('dialog');
     await hop.getByRole('textbox').fill('E2E: thử từ chối ghép chờ');
     const reject = page.waitForResponse((r) => apiPost(r, '/mapping/reject'));
-    await hop.getByRole('button', { name: 'Từ chối ghép', exact: true }).click();
+    await hop.getByRole('button', { name: 'Từ chối liên kết', exact: true }).click();
     expect((await reject).status()).toBe(200);
-    await toast(page, /Ghép cũ giữ nguyên/);
+    await toast(page, /Liên kết cũ giữ nguyên/);
     await expect(khuSkuSan(page).locator('tr', { hasText: chu(sellerSku) })).toHaveCount(0);
+    // Từ chối thì SKU sàn về lại danh sách chưa liên kết, mở được hộp chọn như cũ
     await page.locator('[data-testid=listing-tab-unmatched]').click();
-    await expect(khuSkuSan(page).locator('tr', { hasText: chu(sellerSku) }).getByTestId('pending-mapping')).toHaveCount(0);
+    await expect(await dongChuaLienKet(page, sellerSku)).toHaveCount(1);
   });
 
   /** Ca 3–4: SKU sàn đang ghép biến thể `tu`, Sale xin đổi sang `sang` */
   let doiGhep: { sellerSku: string; tu: DongListing; sang: DongListing } | null = null;
 
-  test('Sale đổi ghép SKU sàn đã có đơn sang biến thể khác: BE trả 202, nhãn Chờ CEO duyệt', async ({ page }) => {
+  test('Sale đổi liên kết SKU sàn đã có đơn sang biến thể khác: BE trả 202, nhãn Chờ CEO duyệt', async ({ page }) => {
     const companyId = await dangNhap(page, SALE_EMAIL, SALE_MAT_KHAU);
     const { rows, auth } = await moTrangGhep(page, companyId);
     const coDon = await skuCoDon(page, auth);
@@ -196,16 +212,16 @@ test.describe('P3-BE · CEO duyệt ghép SKU (§18.6.5)', () => {
     );
     test.skip(!tu, 'Không thấy SKU sàn đang ghép nào có trong 20 đơn gần nhất của gian hàng');
     const sang = rows.find((r) => !r.listing);
-    test.skip(!sang, 'Gian hàng không còn biến thể chưa ghép để đổi sang');
+    test.skip(!sang, 'Gian hàng không còn biến thể chưa liên kết để đổi sang');
     const sku = tu!.listing!.sellerSku!;
 
     const res = await doiGhepSang(page, tu!, sang!);
     expect(res.status(), await res.text()).toBe(202);
     doiGhep = { sellerSku: sku, tu: tu!, sang: sang! };
-    await toast(page, `Đã gửi CEO duyệt ghép SKU sàn ${sku}`);
+    await toast(page, `Đã gửi CEO duyệt liên kết SKU sàn ${sku}`);
     // Trong lúc chờ ghép cũ giữ nguyên: nhãn chờ hiện ở dòng biến thể đang ghép, Sale không có nút duyệt
     await expect(dong(page, tu!.variantId).getByTestId('pending-mapping')).toBeVisible();
-    await expect(dong(page, tu!.variantId).getByRole('button', { name: /^(Duyệt ghép|Từ chối ghép)$/ })).toHaveCount(0);
+    await expect(dong(page, tu!.variantId).getByRole('button', { name: /^(Duyệt liên kết|Từ chối liên kết)$/ })).toHaveCount(0);
   });
 
   test('CEO duyệt đổi ghép: SKU sàn sang biến thể mới; rồi ghép lại biến thể cũ để dọn', async ({ page }) => {
@@ -218,15 +234,15 @@ test.describe('P3-BE · CEO duyệt ghép SKU (§18.6.5)', () => {
     await timDong(page, tu.sku);
     const dongCu = dong(page, tu.variantId);
     await expect(dongCu.getByTestId('pending-mapping')).toHaveText('Chờ CEO duyệt');
-    await dongCu.getByRole('button', { name: 'Duyệt ghép', exact: true }).click();
+    await dongCu.getByRole('button', { name: 'Duyệt liên kết', exact: true }).click();
     const hop = page.getByRole('alertdialog');
     await expect(hop).toContainText(sang.sku);
     const approve = page.waitForResponse((r) => apiPost(r, '/mapping/approve'));
     const napLai = page.waitForResponse((r) => apiGet(r, `/channel/shops/${SHOP_ID}/listings`));
-    await hop.getByRole('button', { name: 'Duyệt ghép', exact: true }).click();
+    await hop.getByRole('button', { name: 'Duyệt liên kết', exact: true }).click();
     const res = await approve;
     expect(res.status(), await res.text()).toBe(200);
-    await toast(page, `Đã duyệt ghép SKU sàn ${sku}`);
+    await toast(page, `Đã duyệt liên kết SKU sàn ${sku}`);
     const sau = ((await (await napLai).json()) as { items: DongListing[] }).items;
     expect(sau.find((r) => r.variantId === sang.variantId)?.listing).toMatchObject({
       externalSkuId: tu.listing!.externalSkuId,
@@ -239,8 +255,8 @@ test.describe('P3-BE · CEO duyệt ghép SKU (§18.6.5)', () => {
     const lai = await doiGhepSang(page, moi, tu);
     expect(lai.status(), await lai.text()).toBe(200);
     expect(await lai.json()).toMatchObject({ externalSkuId: tu.listing!.externalSkuId, pendingMapping: null });
-    await toast(page, `Đã ghép ${tu.sku}`);
+    await toast(page, `Đã liên kết ${tu.sku}`);
     await timDong(page, tu.sku);
-    await expect(dong(page, tu.variantId).getByRole('button', { name: 'Đổi ghép', exact: true })).toBeVisible();
+    await expect(dong(page, tu.variantId).getByRole('button', { name: 'Đổi liên kết', exact: true })).toBeVisible();
   });
 });

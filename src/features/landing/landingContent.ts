@@ -103,7 +103,7 @@ export const LANDING_GROUPS: LandingGroup[] = [
   {
     id: 'san-don',
     title: 'Sàn & đơn',
-    text: 'Kết nối gian hàng trên các sàn, ghép SKU, đẩy listing. Đơn về tự giữ tồn, kho đóng gói theo hàng đợi, quét nhận hàng hoàn.',
+    text: 'Kết nối gian hàng trên các sàn, liên kết SKU, đăng sản phẩm. Đơn về tự giữ tồn, kho đóng gói theo hàng đợi, quét nhận hàng hoàn.',
     bg: 'color-mix(in oklab, var(--primary) 22%, #070b14)',
     textColor: '#ffffff',
     subtitleColor: 'rgba(255,255,255,0.75)',
@@ -132,7 +132,7 @@ export const LANDING_GROUPS: LandingGroup[] = [
 export const LANDING_ONBOARDING = [
   { title: 'Đăng ký công ty', text: 'Người đăng ký là CEO. Xác minh email bằng mã gửi về hộp thư.' },
   { title: 'Mời nhân viên', text: 'Giao vai trò Admin, Sale, Nhân viên kho. Mỗi người chỉ thấy phần việc của mình.' },
-  { title: 'Kết nối gian hàng', text: 'Cấp quyền cho Commerio trên sàn, ghép SKU trên sàn với sản phẩm của bạn.' },
+  { title: 'Kết nối gian hàng', text: 'Cấp quyền cho Commerio trên sàn, liên kết SKU trên sàn với sản phẩm của bạn.' },
   { title: 'Bán hàng', text: 'Đơn về một danh sách, tồn cập nhật lên mọi gian hàng.' },
 ];
 
@@ -163,7 +163,7 @@ export const LANDING_FAQ = [
   },
   {
     q: 'Kết nối gian hàng trên sàn thế nào?',
-    a: 'Ở màn Gian hàng, bấm Thêm gian hàng rồi đăng nhập tài khoản người bán trên sàn để cấp quyền cho Commerio. Sau đó ghép SKU trên sàn với sản phẩm của bạn.',
+    a: 'Ở màn Gian hàng, bấm Thêm gian hàng rồi đăng nhập tài khoản người bán trên sàn để cấp quyền cho Commerio. Sau đó liên kết SKU trên sàn với sản phẩm của bạn.',
   },
   { q: 'Commerio đang hỗ trợ sàn nào?', a: `${supportedPlatformNames()}.` },
   {
@@ -172,7 +172,7 @@ export const LANDING_FAQ = [
   },
   {
     q: 'Khi nào tồn được đẩy lên sàn?',
-    a: 'Khi số có thể bán thay đổi, ví dụ nhận hàng, có đơn mới hoặc phiếu kiểm kê được duyệt, Commerio đẩy số mới lên các gian hàng đã ghép SKU. Tồn và giá theo Commerio; trạng thái giao hàng theo sàn.',
+    a: 'Khi số có thể bán thay đổi, ví dụ nhận hàng, có đơn mới hoặc phiếu kiểm kê được duyệt, Commerio đẩy số mới lên các gian hàng đã liên kết SKU. Tồn và giá theo Commerio; trạng thái giao hàng theo sàn.',
   },
   {
     q: 'Có cần cài đặt phần mềm không?',
