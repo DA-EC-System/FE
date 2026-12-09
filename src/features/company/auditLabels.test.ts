@@ -29,6 +29,16 @@ describe('Nhãn thao tác nhật ký (FE#298, BE#352)', () => {
 
   it('trạng thái nhân viên theo chữ trang Nhân viên', () => {
     expect(auditValueText('active')).toBe('Đang hoạt động');
-    expect(auditValueText('locked')).toBe('Tạm khoá');
+    expect(auditValueText('locked')).toBe('Đã khoá');
+  });
+
+  it('trạng thái lấy chữ badge của đúng đối tượng (FE#512)', () => {
+    expect(auditValueText('rejected', 'channel.listings', 'status')).toBe('Bị từ chối');
+    expect(auditValueText('rejected', 'product.purchase_requests', 'status')).toBe('Đã từ chối');
+    expect(auditValueText('received', 'order.return_requests', 'status')).toBe('Đã nhận hàng hoàn');
+    expect(auditValueText('received', 'product.purchase_requests', 'status')).toBe('Đã nhận đủ');
+    expect(auditValueText('paused', 'product.product_variants', 'businessStatus')).toBe('Đang tạm ngừng bán');
+    // Trường khác trạng thái vẫn dùng bảng chung
+    expect(auditValueText('active', 'channel.listings', 'note')).toBe('Đang hoạt động');
   });
 });

@@ -301,8 +301,8 @@ function AuditLogDetailDialog({ id, onClose }: { id: string | null; onClose: () 
                 </TableHeader>
                 <TableBody>
                   {fields.map((f) => {
-                    const before = log.before ? auditValueText(log.before[f]) : '—';
-                    const after = log.after ? auditValueText(log.after[f]) : '—';
+                    const before = log.before ? auditValueText(log.before[f], log.entityType, f) : '—';
+                    const after = log.after ? auditValueText(log.after[f], log.entityType, f) : '—';
                     const changed = before !== after;
                     return (
                       <TableRow

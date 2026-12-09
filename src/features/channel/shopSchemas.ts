@@ -76,7 +76,7 @@ export const REMOTE_SKU_STATUS_LABELS: Record<Exclude<RemoteSkuStatus, 'live'>, 
   inactive: 'Tạm ẩn',
 };
 
-/** Sơ đồ Listing (C2); chưa có listing là "Chưa lên sàn" */
+/** Sơ đồ Listing (C2); chưa có listing là "Chưa đăng bán" */
 export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
   pushing: 'Đang đăng',
   under_review: 'Chờ sàn duyệt',

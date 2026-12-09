@@ -126,7 +126,7 @@ import {
 
 const PRESENCE_LABELS: Record<VariantPresence, string> = {
   live: 'Đang bán',
-  pending: 'Sàn đang duyệt',
+  pending: 'Chờ sàn duyệt',
   error: 'Listing lỗi',
   not_listed: 'Chưa đăng bán',
 };

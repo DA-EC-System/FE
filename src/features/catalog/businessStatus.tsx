@@ -53,7 +53,7 @@ const ACTION_EFFECT: Record<VariantBusinessAction, string> = {
   restore: 'SKU hiện lại trong danh sách ở trạng thái Đã ngừng nhập, giữ nguyên mã SKU cũ.',
 };
 
-/** Nhãn cha suy từ con ("Đang bán 4/6") kèm nhãn phụ Thiếu thông tin, Listing lỗi */
+/** Nhãn cha suy từ con ("Đang bán 4/6") kèm nhãn phụ Chờ hoàn thiện, Listing lỗi */
 export function ParentStatus({ item }: { item: ProductListItem }) {
   const { label, text } = parentLabel(item.labelCounts);
   return (
@@ -63,7 +63,7 @@ export function ParentStatus({ item }: { item: ProductListItem }) {
       </Badge>
       {label !== 'archived' && item.incompleteCount > 0 && (
         <Badge variant="warning" data-flag="incomplete">
-          Thiếu thông tin
+          Chờ hoàn thiện
         </Badge>
       )}
       {/* Nhãn chính đã là Listing lỗi thì không lặp nhãn phụ */}

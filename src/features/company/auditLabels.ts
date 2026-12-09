@@ -1,4 +1,13 @@
 import type { AuditAction, CompanyAuditLog } from '@/types/companySettings';
+import { BUSINESS_STATUS_LABELS } from '@/features/catalog/businessStatus';
+import { LISTING_STATUS_LABELS, STATUS_LABELS as SHOP_STATUS_LABELS } from '@/features/channel/shopSchemas';
+import { CONFIG_STATES, PAYMENT_STATES } from '@/features/finance/lifecycleShared';
+import { PACKAGE_STATUS } from '@/features/fulfillment/shared';
+import { STAFF_STATUS_LABELS } from '@/features/identity/shared';
+import { DOC_STATUS } from '@/features/inventory/shared';
+import { RECEIPT_STATUS, REQUEST_STATUS, RETURN_STATUS as SUPPLIER_RETURN_STATUS } from '@/features/purchasing/shared';
+import { RETURN_STATUS, UNMATCHED_STATUS } from '@/features/returns/shared';
+import { ORDER_STATUS } from '@/features/sales/shared';
 import { formatDateTime } from '@/utils/format';
 
 export const AUDIT_ACTION_LABELS: Record<
@@ -208,13 +217,37 @@ const FIELD_LABELS: Record<string, string> = {
 
 export const auditFieldLabel = (field: string) => FIELD_LABELS[field] ?? field;
 
+const labelsOf = (m: Record<string, { label: string }>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.label]));
+
 /**
- * Bảng phẳng cho mọi đối tượng. Mã trùng giữa hai máy trạng thái mà nghĩa khác (vd `received` của đơn đặt hàng nhập
- * và của trả hàng) chưa có nhãn, hiện nguyên mã; tra theo cặp (đối tượng, trạng thái) là việc sau (#332).
+ * Trạng thái theo từng đối tượng, cùng chữ với badge trên màn hình của đối tượng đó (FE#512): cùng mã `rejected` thì
+ * listing là "Bị từ chối", đề nghị nhập là "Đã từ chối". Khoá: `entityType` của nhật ký, rồi tên trường.
+ */
+const STATUS_BY_ENTITY: Record<string, Record<string, Record<string, string>>> = {
+  'core.memberships': { status: STAFF_STATUS_LABELS },
+  'core.companies': { status: STAFF_STATUS_LABELS },
+  'product.product_variants': { businessStatus: BUSINESS_STATUS_LABELS },
+  'product.stock_documents': { status: labelsOf(DOC_STATUS) },
+  'product.purchase_requests': { status: labelsOf(REQUEST_STATUS) },
+  'product.goods_receipts': { status: labelsOf(RECEIPT_STATUS) },
+  'product.supplier_returns': { status: labelsOf(SUPPLIER_RETURN_STATUS) },
+  'channel.shops': { status: SHOP_STATUS_LABELS },
+  'channel.listings': { status: LISTING_STATUS_LABELS },
+  'order.orders': { status: labelsOf(ORDER_STATUS) },
+  'order.packages': { status: labelsOf(PACKAGE_STATUS) },
+  'order.return_requests': { status: labelsOf(RETURN_STATUS) },
+  'order.unmatched_return_parcels': { status: labelsOf(UNMATCHED_STATUS) },
+  'finance.config_versions': { status: labelsOf(CONFIG_STATES) },
+  'finance.order_settlements': { status: labelsOf(PAYMENT_STATES) },
+};
+
+/**
+ * Bảng phẳng dự phòng khi đối tượng hoặc trường chưa có trong STATUS_BY_ENTITY. Mã trùng giữa hai máy trạng thái mà
+ * nghĩa khác (vd `received` của đơn đặt hàng nhập và của trả hàng) chưa có nhãn ở đây, hiện nguyên mã.
  */
 const VALUE_LABELS: Record<string, string> = {
   active: 'Đang hoạt động',
-  locked: 'Tạm khoá',
+  locked: 'Đã khoá',
   connected: 'Đã kết nối',
   expiring: 'Sắp hết hạn',
   deauthorized: 'Bị thu hồi uỷ quyền',
@@ -228,30 +261,30 @@ const VALUE_LABELS: Record<string, string> = {
   pending: 'Chờ duyệt',
   pending_approval: 'Chờ duyệt',
   approved: 'Đã duyệt',
-  rejected: 'Từ chối',
+  rejected: 'Đã từ chối',
   changes_requested: 'Cần chỉnh sửa',
   // Đơn đặt hàng nhập
-  ordered: 'Đã đặt nhà cung cấp',
-  partially_received: 'Nhận một phần',
-  closed_short: 'Đóng thiếu',
+  ordered: 'Đã đặt hàng',
+  partially_received: 'Đã nhận một phần',
+  closed_short: 'Đã đóng (thiếu hàng)',
   // Phiếu nhập kho
-  counting: 'Đang kiểm',
-  matched: 'Khớp',
-  short: 'Giao thiếu',
-  resolved: 'Đã xử lý',
+  counting: 'Đang kiểm hàng',
+  matched: 'Đã nhập kho',
+  short: 'Thiếu hàng, chờ xử lý',
+  resolved: 'Đã xử lý thiếu',
   // Phiếu kho
-  posted: 'Hoàn thành',
+  posted: 'Đã ghi sổ',
   // Phiếu trả hàng NCC
-  sent: 'Đã gửi',
+  sent: 'Đã gửi NCC',
   refunded: 'NCC đã hoàn tiền',
-  replaced: 'NCC đã bù hàng',
-  returned_to_us: 'NCC không nhận',
+  replaced: 'NCC đã đổi hàng',
+  returned_to_us: 'NCC từ chối nhận',
   // Kiện
   backordered: 'Thiếu hàng',
   reserved: 'Chờ đóng gói',
   packed: 'Đã đóng gói',
   awaiting_pickup: 'Chờ lấy hàng',
-  self_delivering: 'Đang tự giao',
+  self_delivering: 'Shop tự giao',
   in_transit: 'Đang vận chuyển',
   delivered: 'Đã giao',
   delivery_failed: 'Giao thất bại',
@@ -262,34 +295,38 @@ const VALUE_LABELS: Record<string, string> = {
   requested: 'Chờ phản hồi',
   awaiting_return: 'Chờ hàng hoàn về',
   refund_only: 'Chỉ hoàn tiền',
-  closed: 'Đã đóng',
+  closed: 'Hoàn thành',
   // Cấu hình phí và thuế
   scheduled: 'Chưa có hiệu lực',
   superseded: 'Đã thay thế',
   // Trạng thái kinh doanh của SKU
   selling: 'Đang kinh doanh',
-  paused: 'Tạm ngừng',
-  discontinued: 'Ngừng nhập',
-  archived: 'Lưu trữ',
+  paused: 'Đang tạm ngừng bán',
+  discontinued: 'Đã ngừng nhập',
+  archived: 'Đã lưu trữ',
   // Listing
   live: 'Đang bán',
   inactive: 'Đang tắt trên sàn',
   // Lời mời
-  open: 'Chưa dùng',
+  open: 'Chưa ai mở',
   claimed: 'Đang đăng ký',
   revoked: 'Đã huỷ',
   // Tác vụ lỗi
   dead: 'Hết lượt thử',
 };
 
-/** Giá trị jsonb thành chữ: mảng mỗi phần tử một dòng, ngày ISO theo giờ địa phương */
-export function auditValueText(value: unknown): string {
+/**
+ * Giá trị jsonb thành chữ: mảng mỗi phần tử một dòng, ngày ISO theo giờ địa phương. Có `entityType`, `field` thì trạng
+ * thái lấy chữ badge của đúng đối tượng
+ */
+export function auditValueText(value: unknown, entityType?: string, field?: string): string {
   if (value === undefined || value === null || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Có' : 'Không';
-  if (Array.isArray(value)) return value.length ? value.map(auditValueText).join('\n') : '—';
+  if (Array.isArray(value)) return value.length ? value.map((v) => auditValueText(v, entityType, field)).join('\n') : '—';
   if (typeof value === 'string') {
     if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return formatDateTime(value);
-    return VALUE_LABELS[value] ?? value;
+    const own = entityType && field ? STATUS_BY_ENTITY[entityType]?.[field]?.[value] : undefined;
+    return own ?? VALUE_LABELS[value] ?? value;
   }
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
