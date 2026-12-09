@@ -45,7 +45,7 @@ export function ReceiptsTab() {
         cell: ({ row }) => (
           <div>
             <p className="font-medium">{row.original.number}</p>
-            <p className="text-xs text-muted-foreground">Đơn đặt {row.original.request.number}</p>
+            <p className="text-xs text-muted-foreground">Đề nghị {row.original.request.number}</p>
           </div>
         ),
       },
@@ -105,7 +105,7 @@ export function ReceiptsTab() {
       )}
       <Card className="gap-0 py-0">
         <FilterBar>
-          <SearchInput value={search} onChange={withReset(setSearch)} placeholder="Tìm mã phiếu, mã đơn đặt" />
+          <SearchInput value={search} onChange={withReset(setSearch)} placeholder="Tìm mã phiếu, mã đề nghị" />
           <FilterSelect
             label="Trạng thái"
             value={status}
@@ -122,7 +122,7 @@ export function ReceiptsTab() {
           getRowId={(r) => r.id}
           loading={query.isLoading}
           fetching={query.isFetching}
-          empty={filtered ? 'Không tìm thấy phiếu phù hợp' : 'Chưa có phiếu nhập kho nào. Mở đơn đặt hàng đã gửi NCC rồi bấm Tạo phiếu nhập.'}
+          empty={filtered ? 'Không tìm thấy phiếu phù hợp' : 'Chưa có phiếu nhập kho nào. Mở đề nghị nhập hàng đã gửi NCC rồi bấm Tạo phiếu nhập.'}
           onRowClick={(r) => navigate(ROUTES.company.goodsReceipt(companyId, r.id))}
           pagination={{
             page,

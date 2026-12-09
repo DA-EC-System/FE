@@ -243,7 +243,7 @@ const STATUS_BY_ENTITY: Record<string, Record<string, Record<string, string>>> =
 
 /**
  * Bảng phẳng dự phòng khi đối tượng hoặc trường chưa có trong STATUS_BY_ENTITY. Mã trùng giữa hai máy trạng thái mà
- * nghĩa khác (vd `received` của đơn đặt hàng nhập và của trả hàng) chưa có nhãn ở đây, hiện nguyên mã.
+ * nghĩa khác (vd `received` của đề nghị nhập hàng và của trả hàng) chưa có nhãn ở đây, hiện nguyên mã.
  */
 const VALUE_LABELS: Record<string, string> = {
   active: 'Đang hoạt động',
@@ -263,7 +263,7 @@ const VALUE_LABELS: Record<string, string> = {
   approved: 'Đã duyệt',
   rejected: 'Đã từ chối',
   changes_requested: 'Cần chỉnh sửa',
-  // Đơn đặt hàng nhập
+  // Đề nghị nhập hàng
   ordered: 'Đã đặt hàng',
   partially_received: 'Đã nhận một phần',
   closed_short: 'Đã đóng (thiếu hàng)',

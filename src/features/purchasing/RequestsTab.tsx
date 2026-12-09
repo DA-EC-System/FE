@@ -61,7 +61,7 @@ export function RequestsTab() {
     () => [
       {
         id: 'number',
-        header: 'Mã đơn đặt',
+        header: 'Mã đề nghị',
         meta: { className: 'w-36' },
         cell: ({ row }) => (
           <div>
@@ -138,7 +138,7 @@ export function RequestsTab() {
       )}
       <Card className="gap-0 py-0">
         <FilterBar>
-          <SearchInput value={search} onChange={withReset(setSearch)} placeholder="Tìm mã đơn đặt, NCC, ghi chú" />
+          <SearchInput value={search} onChange={withReset(setSearch)} placeholder="Tìm mã đề nghị, NCC, ghi chú" />
           <FilterSelect
             label="Trạng thái"
             value={status}
@@ -171,7 +171,7 @@ export function RequestsTab() {
           getRowId={(r) => r.id}
           loading={query.isLoading}
           fetching={query.isFetching}
-          empty={filtered ? 'Không tìm thấy đơn phù hợp' : 'Chưa có đề nghị nhập hàng nào'}
+          empty={filtered ? 'Không tìm thấy đề nghị phù hợp' : 'Chưa có đề nghị nhập hàng nào'}
           onRowClick={(r) => navigate(ROUTES.company.purchaseRequest(companyId, r.id))}
           pagination={{
             page,
@@ -194,7 +194,7 @@ export function RequestsTab() {
   );
 }
 
-/** Bấm Tạo đơn đặt hàng nhập khi chưa có nhà cung cấp đang giao dịch: đề nghị nhập bắt buộc chọn nhà cung cấp */
+/** Bấm Tạo đề nghị nhập hàng khi chưa có nhà cung cấp đang giao dịch: đề nghị nhập bắt buộc chọn nhà cung cấp */
 function NoSupplierDialog({ open, onClose, suppliersHref }: { open: boolean; onClose: () => void; suppliersHref: string }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -202,7 +202,7 @@ function NoSupplierDialog({ open, onClose, suppliersHref }: { open: boolean; onC
         <DialogHeader>
           <DialogTitle>Chưa có nhà cung cấp</DialogTitle>
           <DialogDescription>
-            Đề nghị nhập hàng phải chọn một NCC đang giao dịch. Thêm NCC trước rồi quay lại tạo đơn.
+            Đề nghị nhập hàng phải chọn một NCC đang giao dịch. Thêm NCC trước rồi quay lại tạo đề nghị.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

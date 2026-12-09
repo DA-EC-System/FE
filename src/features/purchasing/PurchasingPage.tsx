@@ -9,12 +9,12 @@ import { usePageGuide } from '@/guides/usePageGuide';
 
 type PurchasingTab = 'requests' | 'receipts' | 'returns' | 'suppliers';
 
-/** Trang Nhập hàng: đơn đặt hàng nhập (sơ đồ A1), phiếu nhận (A2), phiếu trả nhà cung cấp (B4), nhà cung cấp */
+/** Trang Nhập hàng: đề nghị nhập hàng (sơ đồ A1), phiếu nhận (A2), phiếu trả nhà cung cấp (B4), nhà cung cấp */
 export function PurchasingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { startTour } = usePageGuide('purchasing');
   const tabs: { value: PurchasingTab; label: string }[] = [
-    { value: 'requests', label: 'Đặt hàng nhập' },
+    { value: 'requests', label: 'Đề nghị nhập hàng' },
     { value: 'receipts', label: 'Phiếu nhập kho' },
     { value: 'returns', label: 'Trả hàng NCC' },
     { value: 'suppliers', label: 'Nhà cung cấp' },
@@ -26,7 +26,7 @@ export function PurchasingPage() {
     <div>
       <PageHeader
         title="Nhập hàng"
-        subtitle="Đặt hàng nhập, nhập kho và trả hàng cho nhà cung cấp."
+        subtitle="Đề nghị nhập hàng, nhập kho và trả hàng cho nhà cung cấp."
         help="Đề nghị nhập hàng phải được duyệt rồi mới gửi NCC. Hàng về thì Kho tạo phiếu nhập kho từ đề nghị, kiểm đếm rồi bấm Nhập kho. Hàng lỗi thì tạo phiếu trả hàng NCC; NCC đổi hàng thì tạo đề nghị nhập hàng đổi."
         onTour={startTour}
       />

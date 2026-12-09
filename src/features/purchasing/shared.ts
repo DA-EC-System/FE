@@ -52,7 +52,7 @@ export const DELIVERY_LABELS: Record<DeliveryMode, string> = {
 
 export const RESOLUTION_LABELS: Record<ShortResolutionKind, string> = {
   follow_up: 'NCC giao bù',
-  close_short: 'Chấp nhận thiếu, đóng đơn',
+  close_short: 'Chấp nhận thiếu, đóng đề nghị',
   supplier_wrong: 'NCC giao đủ, kho đếm sai',
 };
 

@@ -159,22 +159,22 @@ const LINE_ERROR_FIELDS: Record<string, string> = {
 const REQUEST_PATH = ['draft', 'pending_approval', 'approved', 'ordered', 'received'] as const satisfies readonly PurchaseRequestStatus[];
 
 const ACTION_CONFIRM: Partial<Record<PurchaseRequestAction, { title: string; message: string }>> = {
-  submit: { title: 'Gửi duyệt', message: 'Đơn chờ CEO duyệt; trong lúc chờ không sửa được, bấm Rút lại để sửa.' },
-  resubmit: { title: 'Gửi lại', message: 'Đơn chờ CEO duyệt lại.' },
-  withdraw: { title: 'Rút lại', message: 'Đơn quay về nháp để sửa.' },
+  submit: { title: 'Gửi duyệt', message: 'Đề nghị chờ CEO duyệt; trong lúc chờ không sửa được, bấm Rút lại để sửa.' },
+  resubmit: { title: 'Gửi lại', message: 'Đề nghị chờ CEO duyệt lại.' },
+  withdraw: { title: 'Rút lại', message: 'Đề nghị quay về nháp để sửa.' },
   approve: {
     title: 'Duyệt',
     message: 'Giá nhập được chốt. Dòng không duyệt sẽ không đặt hàng.',
   },
   order: { title: 'Đã đặt hàng', message: 'Số lượng chưa nhận được cộng vào Hàng đang về của từng SKU. Kho tạo phiếu nhập kho khi hàng tới.' },
-  cancel: { title: 'Huỷ đơn', message: 'Đơn bị huỷ, không đặt hàng tiếp được.' },
+  cancel: { title: 'Huỷ đề nghị', message: 'Đề nghị bị huỷ, không đặt hàng tiếp được.' },
 };
 
 const REASON_TEXT: Partial<Record<PurchaseRequestAction, string>> = {
-  request_changes: 'Đơn quay về người lập để sửa rồi gửi lại.',
-  reject: 'Đơn kết thúc, không đặt hàng.',
+  request_changes: 'Đề nghị quay về người lập để sửa rồi gửi lại.',
+  reject: 'Đề nghị kết thúc, không đặt hàng.',
   close_short: 'Không chờ phần NCC chưa giao nữa: số Hàng đang về giảm, phiếu nhập kho giao thiếu chuyển sang Đã xử lý.',
-  cancel: 'Đơn bị huỷ; Hàng đang về giảm theo số chưa nhận.',
+  cancel: 'Đề nghị bị huỷ; Hàng đang về giảm theo số chưa nhận.',
 };
 
 /**
@@ -198,7 +198,7 @@ export function PurchaseRequestPage() {
 
   const reqQuery = usePurchaseRequest(isNew ? undefined : requestId);
   const req = reqQuery.data;
-  useBreadcrumb(isNew ? 'Tạo đơn' : req?.number);
+  useBreadcrumb(isNew ? 'Tạo đề nghị' : req?.number);
   const { startTour } = usePageGuide('purchase-request', { ready: isNew || Boolean(req) });
   // Phiếu trả NCC mà đề nghị bù hàng: lập mới thì từ `?from=`, đã lưu thì phiếu đã gắn (#365: khoá giá theo dòng gốc).
   const replacementOf = fromReturnId ?? req?.sourceReturn?.id ?? null;
@@ -330,7 +330,7 @@ export function PurchaseRequestPage() {
       load(latest);
       setNotice({
         severity: 'warning',
-        msg: 'Đơn vừa được người khác sửa hoặc duyệt. Form đã hiện bản mới nhất, chưa có gì thay đổi.',
+        msg: 'Đề nghị vừa được người khác sửa hoặc duyệt. Form đã hiện bản mới nhất, chưa có gì thay đổi.',
       });
       return;
     }
@@ -661,7 +661,7 @@ export function PurchaseRequestPage() {
             render: ({ i }) => {
               const line = req?.lines[i];
               if (line?.closedShort) {
-                return <span title={`Bỏ ${line.closedShort} khi đóng đơn thiếu hàng`}>0 (bỏ {formatQty(line.closedShort)})</span>;
+                return <span title={`Bỏ ${line.closedShort} khi đóng đề nghị thiếu hàng`}>0 (bỏ {formatQty(line.closedShort)})</span>;
               }
               return <span className={cn((line?.outstanding ?? 0) > 0 && 'font-medium')}>{formatQty(line?.outstanding ?? 0)}</span>;
             },
@@ -708,7 +708,7 @@ export function PurchaseRequestPage() {
       <PageHeader
         title={title}
         subtitle="Mỗi đề nghị nhập hàng một NCC."
-        help="Nhân viên nhập hàng tạo nháp rồi gửi duyệt. Người duyệt phải khác người lập. Duyệt xong thì đặt hàng với NCC; số chưa nhận hiện ở cột Hàng đang về của tồn kho. Hàng tới thì Kho tạo phiếu nhập kho từ đơn."
+        help="Nhân viên nhập hàng tạo nháp rồi gửi duyệt. Người duyệt phải khác người lập. Duyệt xong thì đặt hàng với NCC; số chưa nhận hiện ở cột Hàng đang về của tồn kho. Hàng tới thì Kho tạo phiếu nhập kho từ đề nghị."
         onTour={startTour}
         action={
           <div className="flex flex-wrap gap-2" data-guide="pr-actions">
@@ -754,7 +754,7 @@ export function PurchaseRequestPage() {
       )}
       {source && (
         <AlertMessage severity="info" className="mb-4">
-          Đơn đặt hàng đổi cho phiếu trả hàng NCC {source.number}. Lưu xong, phiếu trả sẽ liên kết tới đơn này.
+          Đề nghị nhập hàng đổi cho phiếu trả hàng NCC {source.number}. Lưu xong, phiếu trả sẽ liên kết tới đề nghị này.
         </AlertMessage>
       )}
 
@@ -864,7 +864,7 @@ export function PurchaseRequestPage() {
 
             {editable && source && (
               <AlertMessage severity="info">
-                Đơn đặt hàng đổi cho phiếu trả hàng NCC {source.number}: chỉ SKU đã trả, số không quá số đã trả, giá theo dòng gốc.
+                Đề nghị nhập hàng đổi cho phiếu trả hàng NCC {source.number}: chỉ SKU đã trả, số không quá số đã trả, giá theo dòng gốc.
               </AlertMessage>
             )}
             {editable && !source && (
@@ -910,7 +910,7 @@ export function PurchaseRequestPage() {
                   columnId === 'quantity' || columnId === 'unitCost' ? errors.lines?.[r.i]?.[columnId]?.message : undefined
                 }
                 rowClassName={(r) => (req?.lines[r.i]?.excluded ? 'opacity-60' : undefined)}
-                empty={editable ? 'Tìm SKU có sẵn hoặc thêm sản phẩm mới.' : 'Đơn không có dòng nào.'}
+                empty={editable ? 'Tìm SKU có sẵn hoặc thêm sản phẩm mới.' : 'Đề nghị không có dòng nào.'}
               />
             </div>
             {editable && total > 0 && (
@@ -925,7 +925,7 @@ export function PurchaseRequestPage() {
 
       <SecondPersonDialog
         open={confirm === 'approve'}
-        title={`Duyệt ${req?.number ?? 'đơn'}?`}
+        title={`Duyệt ${req?.number ?? 'đề nghị'}?`}
         createdByName={req?.createdBy ?? ''}
         selfApproval={req?.createdById === actor.accountId}
         loading={busy}
@@ -946,7 +946,7 @@ export function PurchaseRequestPage() {
       />
       <ReasonDialog
         open={excludeFor !== null}
-        title={`Không duyệt dòng trong ${req?.number ?? 'đơn'}`}
+        title={`Không duyệt dòng trong ${req?.number ?? 'đề nghị'}`}
         message="Dòng không duyệt sẽ không đặt hàng; lý do hiện dưới dòng."
         label="Lý do không duyệt"
         confirmLabel="Không duyệt dòng"
@@ -964,7 +964,7 @@ export function PurchaseRequestPage() {
       />
       <ConfirmDialog
         open={Boolean(confirmText) && confirm !== 'approve' && confirm !== 'order'}
-        title={`${confirmText?.title ?? ''} ${req?.number ?? 'đơn'}?`}
+        title={`${confirmText?.title ?? ''} ${req?.number ?? 'đề nghị'}?`}
         message={confirmText?.message ?? ''}
         confirmLabel={confirmText?.title}
         cancelLabel={confirm === 'cancel' ? 'Giữ lại' : undefined}
@@ -1030,7 +1030,7 @@ export function PurchaseRequestPage() {
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         title="Rời trang khi chưa lưu?"
-        message="Thay đổi trên đơn chưa được lưu sẽ bị bỏ."
+        message="Thay đổi trên đề nghị chưa được lưu sẽ bị bỏ."
         confirmLabel="Rời trang"
         cancelLabel="Ở lại"
         destructive
@@ -1077,7 +1077,7 @@ function CreateReceiptDialog({
           <DialogTitle>Tạo phiếu nhập kho cho {number}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
-          Phiếu lấy các dòng chưa nhận của đơn. Kho nhập số NCC giao và số kiểm đạt rồi xác nhận nhập kho một lần.
+          Phiếu lấy các dòng chưa nhận của đề nghị. Kho nhập số NCC giao và số kiểm đạt rồi xác nhận nhập kho một lần.
         </p>
         <RadioGroup value={mode} onValueChange={(v) => setMode(v as DeliveryMode)} className="grid gap-2">
           {(Object.keys(DELIVERY_LABELS) as DeliveryMode[]).map((m) => (

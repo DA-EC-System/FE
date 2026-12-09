@@ -258,8 +258,8 @@ export const GUIDES = {
     version: 1,
     title: 'Nhập hàng',
     intro: [
-      'Đơn đặt hàng gửi NCC, phiếu nhập kho khi hàng về, phiếu trả hàng lỗi cho NCC.',
-      'Mỗi đơn một NCC; người duyệt phải khác người lập.',
+      'Đề nghị nhập hàng gửi NCC, phiếu nhập kho khi hàng về, phiếu trả hàng lỗi cho NCC.',
+      'Mỗi đề nghị một NCC; người duyệt phải khác người lập.',
       'Hàng chỉ cộng vào tồn khi bấm Nhập kho.',
     ],
     primaryAction: { label: 'Tạo đề nghị nhập hàng', target: 'purchasing-new' },
@@ -267,7 +267,7 @@ export const GUIDES = {
       {
         target: 'purchasing-tabs',
         title: 'Bốn tab',
-        body: 'Đặt hàng nhập, Phiếu nhập kho, Trả hàng NCC và Nhà cung cấp. Mỗi tab lọc được theo trạng thái; tab Đặt hàng nhập lọc thêm theo NCC.',
+        body: 'Đề nghị nhập hàng, Phiếu nhập kho, Trả hàng NCC và Nhà cung cấp. Mỗi tab lọc được theo trạng thái; tab Đề nghị nhập hàng lọc thêm theo NCC.',
       },
       {
         target: 'purchasing-new',
@@ -288,7 +288,7 @@ export const GUIDES = {
     title: 'Đề nghị nhập hàng',
     intro: [
       'Thêm dòng, gửi duyệt, người khác duyệt rồi mới đặt hàng với NCC.',
-      'Đã đặt thì Kho tạo phiếu nhập kho từ đơn khi hàng về.',
+      'Đã đặt thì Kho tạo phiếu nhập kho từ đề nghị khi hàng về.',
       'Nút mờ là thao tác chưa làm được, rê chuột để xem lý do.',
     ],
     primaryAction: { label: 'Xem các dòng', target: 'pr-lines' },
@@ -296,7 +296,7 @@ export const GUIDES = {
       {
         target: 'pr-steps',
         title: 'Đang ở bước nào',
-        body: 'Thanh bước cho biết đơn đang nháp, chờ duyệt, đã duyệt hay đã đặt.',
+        body: 'Thanh bước cho biết đề nghị đang nháp, chờ duyệt, đã duyệt hay đã đặt.',
       },
       {
         target: 'pr-lines',
@@ -348,7 +348,7 @@ export const GUIDES = {
     title: 'Trả hàng NCC',
     intro: [
       'Chọn hàng lỗi cần trả, ghi lý do rồi gửi duyệt.',
-      'NCC đổi hàng thì tạo đơn đặt hàng đổi ngay từ phiếu.',
+      'NCC đổi hàng thì tạo đề nghị nhập hàng đổi ngay từ phiếu.',
     ],
     primaryAction: { label: 'Xem các dòng', target: 'sr-lines' },
     steps: [
@@ -369,7 +369,7 @@ export const GUIDES = {
       },
       {
         target: 'sr-replace',
-        title: 'Đơn đặt hàng đổi',
+        title: 'Đề nghị nhập hàng đổi',
         body: 'NCC đổi hàng thì bấm đây để tạo đề nghị nhập hàng cho phần hàng đổi.',
         permission: 'purchasing.request.manage',
       },
