@@ -319,9 +319,9 @@ export function PlatformTab({
       <div className="grid min-w-0 gap-4">
         {spec?.source === 'match' && (
           <AlertMessage severity={total ? 'warning' : 'info'}>
-            <b>Thông tin {label} đọc từ sàn khi ghép SKU</b> · {formatDateTime(spec.updatedAt)}.{' '}
+            <b>Thông tin {label} đọc từ sàn khi liên kết SKU</b> · {formatDateTime(spec.updatedAt)}.{' '}
             {total
-              ? `Còn thiếu ${total} trường bắt buộc mà sàn không trả về khi ghép.`
+              ? `Còn thiếu ${total} trường bắt buộc mà sàn không trả về khi liên kết.`
               : 'Đã đủ trường bắt buộc.'}{' '}
             {total > 0 && (
               <button type="button" className="cursor-pointer font-medium underline underline-offset-2" onClick={goToFirstMissing}>
@@ -690,7 +690,7 @@ function SourceBadge({ source, label, platformName, onJump }: { source: BadgeSou
   if (source === 'override') return <Badge variant="purple">Bạn sửa riêng cho {platformName}</Badge>;
   if (source === 'catalog') return <Badge variant="primary">{label ?? 'Từ thuộc tính sản phẩm'}</Badge>;
   if (source === 'default') return <Badge variant="neutral">Mặc định của sàn</Badge>;
-  if (source === 'match') return <Badge variant="purple">Đọc từ sàn khi ghép</Badge>;
+  if (source === 'match') return <Badge variant="purple">Đọc từ sàn khi liên kết</Badge>;
   if (source === 'platform') return <Badge variant="secondary">Sàn quản lý</Badge>;
   return <Badge variant="outline">Riêng cho {platformName}</Badge>;
 }

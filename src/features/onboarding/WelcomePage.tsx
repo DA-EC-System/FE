@@ -37,7 +37,7 @@ import {
 /** Câu dẫn dưới tiêu đề và lý do cạnh nút Tiếp khi bước chưa xong (design v2.html; WelcomePage FE#419) */
 const STEP_TEXT: Record<WizardKey, { lead: string; why: string }> = {
   company_profile: {
-    lead: 'Địa chỉ và tên tổ chức in trên phiếu nhận, phiếu trả NCC và các chứng từ khác.',
+    lead: 'Địa chỉ và tên tổ chức in trên phiếu nhập kho, phiếu trả NCC và các chứng từ khác.',
     why: 'Nhập địa chỉ đăng ký để sang bước tiếp.',
   },
   connect_shop: {
