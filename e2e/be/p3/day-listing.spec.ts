@@ -60,7 +60,7 @@ test.describe('P3-BE · Đẩy listing chạy nền (§18.6.4)', () => {
     test.skip(shop.platform !== 'mock', `Gian hàng ${SHOP_ID} là sàn ${shop.platform}, không đẩy thật lên sàn`);
     test.skip(shop.status !== 'active', `Gian hàng ${SHOP_ID} đang ${shop.status}`);
 
-    const nutDay = page.locator('tbody tr[data-row-id]').getByRole('button', { name: 'Đẩy sản phẩm mới', exact: true });
+    const nutDay = page.locator('tbody tr[data-row-id]').getByRole('button', { name: 'Đăng sản phẩm mới', exact: true });
     await expect(page.locator('tbody tr[data-row-id]').first()).toBeVisible();
     test.skip((await nutDay.count()) === 0, 'Gian hàng không còn biến thể chưa lên sàn');
     const dong = page.locator('tbody tr[data-row-id]', { has: nutDay.first() });
@@ -70,7 +70,7 @@ test.describe('P3-BE · Đẩy listing chạy nền (§18.6.4)', () => {
       (r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/channel/shops/${SHOP_ID}/listings/push`),
     );
     await nutDay.first().click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Đẩy lên sàn', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Đăng 1 SKU', exact: true }).click();
     const res = await pushRes;
     expect(res.status()).toBe(200);
     const { results } = (await res.json()) as { results: PushResult[] };
@@ -91,6 +91,6 @@ test.describe('P3-BE · Đẩy listing chạy nền (§18.6.4)', () => {
     await expect(trangThai).toHaveText('Đang đăng');
     // Không tải lại trang: trang đọc lại mỗi 5 giây tới khi rời Đang đăng
     await expect(trangThai).not.toHaveText('Đang đăng', { timeout: 90_000 });
-    await expect(trangThai).toHaveText(/Đang bán|Chờ sàn duyệt|Lỗi đẩy|Sàn từ chối/);
+    await expect(trangThai).toHaveText(/Đang hoạt động|Chờ sàn duyệt|Đăng lỗi|Bị từ chối/);
   });
 });

@@ -172,7 +172,7 @@ export const LANDING_FAQ = [
   },
   {
     q: 'Khi nào tồn được đẩy lên sàn?',
-    a: 'Khi số có thể bán thay đổi, ví dụ nhận hàng, có đơn mới hoặc phiếu kiểm kê được duyệt, Commerio đẩy số mới lên các gian hàng đã ghép SKU. Tồn và giá theo Commerio; trạng thái giao hàng theo sàn.',
+    a: 'Khi số có thể bán thay đổi, ví dụ nhận hàng, có đơn mới hoặc phiếu kiểm kê được duyệt, Commerio đẩy số mới lên các gian hàng đã liên kết SKU. Tồn và giá theo Commerio; trạng thái giao hàng theo sàn.',
   },
   {
     q: 'Có cần cài đặt phần mềm không?',

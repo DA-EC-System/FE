@@ -74,7 +74,7 @@ async function moTrangGhep(page: Page, companyId: string): Promise<Row[]> {
 
 const dongBienThe = (page: Page) => page.locator('tbody tr[data-row-id]');
 
-test.describe('P3-BE · Nhãn đồng bộ và quyền nút ghép SKU (§18.6.5, §18.6.6)', () => {
+test.describe('P3-BE · Nhãn đồng bộ và quyền nút liên kết SKU (§18.6.5, §18.6.6)', () => {
   test.skip(!SHOP_ID || !EMAIL || !MAT_KHAU, 'Thiếu E2E_SAN_SHOP_ID, E2E_SAN_EMAIL hoặc E2E_SAN_PASSWORD');
 
   test('nhãn ở cột Trạng thái khớp trường đồng bộ BE trả', async ({ page }) => {
@@ -103,9 +103,9 @@ test.describe('P3-BE · Nhãn đồng bộ và quyền nút ghép SKU (§18.6.5,
       // FE#312: một nhãn trạng thái listing; dòng đồng bộ chữ nhỏ khi listing trên sàn
       await expect(dong.locator('[data-testid=listing-status]')).toHaveCount(1);
       await expect(dong.locator('[data-testid=sync-line]')).toHaveCount(trenSan ? 1 : 0);
-      if (trenSan && !l.lastPushedAt) await expect(dong.locator('[data-testid=sync-line]')).toHaveText('Chờ đẩy giá, tồn lần đầu');
+      if (trenSan && !l.lastPushedAt) await expect(dong.locator('[data-testid=sync-line]')).toHaveText('Chờ đồng bộ giá, tồn lần đầu');
       else if (trenSan && l.priceSync === 'pending')
-        await expect(dong.locator('[data-testid=sync-line]')).toHaveText(/^Chờ đẩy giá/);
+        await expect(dong.locator('[data-testid=sync-line]')).toHaveText(/^Chờ đồng bộ giá/);
       await expect(dong.locator('[data-testid=hidden-zero]')).toHaveCount(
         l.status === 'hidden' && l.hiddenBy === 'zero_stock' ? 1 : 0,
       );
@@ -116,17 +116,17 @@ test.describe('P3-BE · Nhãn đồng bộ và quyền nút ghép SKU (§18.6.5,
     const companyId = await dangNhap(page, EMAIL, MAT_KHAU);
     await moTrangGhep(page, companyId);
     // Nút đầu trang (mỗi dòng cũng có nút icon cùng tên)
-    await expect(page.locator('[data-guide=listings-push]')).toHaveText(/^(Đẩy lên sàn|Đẩy \d+ biến thể lên sàn)$/);
-    await expect(dongBienThe(page).getByRole('button', { name: /^(Ghép|Đổi ghép)$/ }).first()).toBeAttached();
+    await expect(page.locator('[data-guide=listings-push]')).toHaveText(/^(Đăng bán|Đăng bán \d+ SKU)$/);
+    await expect(dongBienThe(page).getByRole('button', { name: /^(Liên kết|Đổi liên kết)$/ }).first()).toBeAttached();
   });
 
   test('Sale có nút Ghép, không có nút Đẩy, Gỡ, Bỏ ghép', async ({ page }) => {
     test.skip(!SALE_EMAIL || !SALE_MAT_KHAU, 'Thiếu E2E_SAN_SALE_EMAIL hoặc E2E_SAN_SALE_PASSWORD');
     const companyId = await dangNhap(page, SALE_EMAIL, SALE_MAT_KHAU);
     await moTrangGhep(page, companyId);
-    await thayChu(page, 'Bạn ghép được SKU sàn với biến thể');
-    await expect(dongBienThe(page).getByRole('button', { name: /^(Ghép|Đổi ghép)$/ }).first()).toBeAttached();
-    await expect(page.getByRole('button', { name: /Đẩy/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Gỡ khỏi sàn|Bỏ ghép/ })).toHaveCount(0);
+    await thayChu(page, 'Bạn liên kết được SKU sàn với SKU kho');
+    await expect(dongBienThe(page).getByRole('button', { name: /^(Liên kết|Đổi liên kết)$/ }).first()).toBeAttached();
+    await expect(page.getByRole('button', { name: /Đăng bán|Đăng lại|Đăng sản phẩm mới/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Gỡ khỏi sàn/ })).toHaveCount(0);
   });
 });
