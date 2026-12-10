@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
-import { ClipboardList, Loader2, Printer, Truck } from 'lucide-react';
+import { ClipboardList, Loader2, Printer, RefreshCw, Truck } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -30,6 +30,7 @@ import { formatDateTime } from '@/utils/format';
 import type { PackageSummary, PackageTab } from '@/types/fulfillment';
 import type { OrderSource } from '@/types/sales';
 import { SOURCE_LABELS, sourceLabel } from '@/features/sales/shared';
+import { useSyncOrders } from '@/features/sales/useSyncOrders';
 import { PACKAGE_FLAGS, PACKAGE_STATUS, PACKAGE_TABS, canPrintLabel, handoverFailureLabel, isHotPackage, openPurposeLabel, pendingDropTotal } from './shared';
 import { PendingDropBadge } from './PendingDropBadge';
 import { shopDisplayName } from '@/features/channel/shopList';
@@ -61,6 +62,7 @@ export function PackageQueuePage() {
   const shops = useShops({ enabled: canViewShops });
   const shopLabel = useShopLabel();
   const handOver = useHandOver();
+  const sync = useSyncOrders(shopId);
   const { startTour } = usePageGuide('packages');
 
   const [selected, setSelected] = useState<Map<string, PackageSummary>>(new Map());
@@ -207,7 +209,13 @@ export function PackageQueuePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectable, selected, failed, allOnPage, items, shopLabel]);
 
-  const action = picking ? (
+  const syncButton = sync.canSync ? (
+    <Button variant="outline" onClick={() => void sync.run()} disabled={Boolean(sync.reason)} title={sync.reason}>
+      <RefreshCw className={cn(sync.syncing && 'animate-spin')} />
+      {sync.label}
+    </Button>
+  ) : null;
+  const tabAction = picking ? (
     <Button variant="outline" data-guide="package-actions" onClick={() => setShowPick((v) => !v)}>
       <ClipboardList />
       Danh sách lấy hàng{selected.size > 0 ? ` (${selected.size} kiện)` : ''}
@@ -225,7 +233,14 @@ export function PackageQueuePage() {
         </Button>
       )}
     </div>
-  ) : undefined;
+  ) : null;
+  const action =
+    syncButton || tabAction ? (
+      <div className="flex flex-wrap gap-2">
+        {syncButton}
+        {tabAction}
+      </div>
+    ) : undefined;
 
   return (
     <div>

@@ -30,6 +30,7 @@ import { isRouteMissing, problemMessage } from '@/api/problemMessages';
 import { conflictCurrent } from '@/features/identity/shared';
 import { DetailGrid, PageError, PageLoading } from '@/features/purchasing/parts';
 import { sourceLabel } from '@/features/sales/shared';
+import { OrderSyncButton } from '@/features/sales/OrderSyncButton';
 import { useAuth } from '@/hooks/useAuth';
 import { useCan, useTransitionActor } from '@/hooks/usePermission';
 import { PERMISSIONS } from '@/utils/permissions';
@@ -267,10 +268,13 @@ export function PackageDetailPage() {
         title={`Kiện hàng ${p.code}`}
         subtitle={`Đơn hàng ${p.order.code}`}
         action={
-          <Button variant="outline" onClick={back}>
-            <ArrowLeft />
-            {backTo?.label ?? 'Về danh sách kiện'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <OrderSyncButton orderId={p.order.id} source={p.source} shop={p.shop} />
+            <Button variant="outline" onClick={back}>
+              <ArrowLeft />
+              {backTo?.label ?? 'Về danh sách kiện'}
+            </Button>
+          </div>
         }
       />
 

@@ -1,7 +1,6 @@
 import { PaymentStatusBadge } from '@/features/finance/PaymentStatusBadge';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Maximize2, Minimize2, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -14,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOrderTabCounts, useOrders } from '@/api/sales.api';
 import { usePageGuide } from '@/guides/usePageGuide';
-import { useShopLabel, useShops, useSyncShop } from '@/api/shops.api';
+import { useShopLabel, useShops } from '@/api/shops.api';
 import { problemMessage } from '@/api/problemMessages';
 import { useAuth } from '@/hooks/useAuth';
 import { useCan } from '@/hooks/usePermission';
@@ -34,6 +33,7 @@ import {
   sourceLabel,
 } from './shared';
 import { OrderStage } from './OrderStage';
+import { useSyncOrders } from './useSyncOrders';
 import { LineThumb } from './LineThumb';
 import { CopyButton } from '@/components/common/CopyButton';
 import { useUrlFilters } from '@/hooks/useUrlFilters';
@@ -66,11 +66,7 @@ export function OrderListPage() {
   // Link "Xem đơn của gian hàng" từ hộp thoại ngắt gian hàng (§18.6.1) mở trang với ?shopId=
   const shopId = f.params.get('shopId') ?? '';
   const shopsQuery = useShops({ enabled: can(PERMISSIONS.shopView) });
-  const canSync = can(PERMISSIONS.shopView) && can(PERMISSIONS.shopSync);
-  const syncMut = useSyncShop();
-  const [syncing, setSyncing] = useState(false);
-  // Khoá bấm đúp (FE#247): lần bấm thứ hai tới trước khi React vẽ nút khoá thì không chạy gì
-  const syncingRef = useRef(false);
+  const sync = useSyncOrders(shopId);
   // Bảng toàn màn hình: phủ cả cửa sổ, Esc để thoát
   const [full, setFull] = useState(false);
 
@@ -215,41 +211,6 @@ export function OrderListPage() {
     return options;
   }, [shopsQuery.data, query.data, shopId]);
 
-  // Đồng bộ đơn: kéo đơn ngay của gian hàng đang lọc, không lọc thì mọi gian hàng đang hoạt động
-  const syncTargets = (shopsQuery.data?.items ?? []).filter((s) => s.status === 'active' && (!shopId || s.id === shopId));
-  const syncOrders = async () => {
-    if (syncingRef.current) return;
-    syncingRef.current = true;
-    setSyncing(true);
-    let results: PromiseSettledResult<Awaited<ReturnType<typeof syncMut.mutateAsync>>>[];
-    try {
-      results = await Promise.allSettled(syncTargets.map((s) => syncMut.mutateAsync(s.id)));
-    } finally {
-      syncingRef.current = false;
-      setSyncing(false);
-    }
-    let created = 0;
-    let updated = 0;
-    const failed: { name: string; error: unknown }[] = [];
-    results.forEach((r, i) => {
-      if (r.status === 'fulfilled') {
-        created += r.value.created;
-        updated += r.value.updated;
-      } else failed.push({ name: shopDisplayName(syncTargets[i]), error: r.reason });
-    });
-    const ok = results.length - failed.length;
-    if (ok > 0) toast.success(`Đã đồng bộ ${ok} gian hàng: ${created} đơn mới, ${updated} đơn cập nhật`);
-    if (failed.length === 1) toast.error(`${failed[0].name}: ${problemMessage(failed[0].error)}`);
-    else if (failed.length > 1) toast.error(`Không đồng bộ được ${failed.map((x) => x.name).join(', ')}`);
-  };
-  const syncReason = syncing
-    ? 'Đang đồng bộ...'
-    : shopsQuery.isLoading
-      ? 'Đang tải danh sách gian hàng...'
-      : syncTargets.length === 0
-        ? 'Chưa có gian hàng nào đang kết nối'
-        : undefined;
-
   useEffect(() => {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => {
@@ -273,10 +234,10 @@ export function OrderListPage() {
         help="Số trên mỗi tab đếm theo bộ lọc đang chọn. Cột Trạng thái cho biết đơn đang ở bước nào (đơn nhiều kiện thì lấy kiện chậm nhất); rê chuột vào nhãn để xem giải thích."
         onTour={startTour}
         action={
-          canSync ? (
-            <Button variant="outline" onClick={() => void syncOrders()} disabled={Boolean(syncReason)} title={syncReason}>
-              <RefreshCw className={cn(syncing && 'animate-spin')} />
-              {shopId ? 'Đồng bộ đơn gian hàng này' : 'Đồng bộ đơn'}
+          sync.canSync ? (
+            <Button variant="outline" onClick={() => void sync.run()} disabled={Boolean(sync.reason)} title={sync.reason}>
+              <RefreshCw className={cn(sync.syncing && 'animate-spin')} />
+              {sync.label}
             </Button>
           ) : undefined
         }
