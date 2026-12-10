@@ -12,6 +12,7 @@ import { apiClient } from './client';
 import { invalidateCompanyData } from './tasks.api';
 import { onboardingKey } from './onboarding.api';
 import { salesKeys } from './sales.api';
+import { fulfillmentKeys } from './fulfillment.api';
 import { syncRunActive } from '@/lib/machines/channel';
 import { useAuthStore } from '@/stores/authStore';
 import { useCan, useModuleEnabled } from '@/hooks/usePermission';
@@ -300,9 +301,23 @@ export function useSyncShop() {
     },
     onSuccess: () => {
       void invalidate();
-      // Đơn mới, đơn đổi hiện ngay ở trang Đơn hàng
+      // Đơn mới, đơn đổi hiện ngay ở trang Đơn hàng và Kiện hàng (commerio-backend#611)
       void qc.invalidateQueries({ queryKey: salesKeys.all(companyId) });
+      void qc.invalidateQueries({ queryKey: fulfillmentKeys.all(companyId) });
     },
+  });
+}
+
+/**
+ * Kéo lại riêng một đơn sàn kèm kiện (commerio-backend#611, Documents/21 "Lấy đơn"), cho nút ở chi tiết đơn và chi tiết
+ * kiện. Đơn đổi có thể chạm tồn, thanh toán: làm mới mọi dữ liệu công ty như thao tác kiện.
+ */
+export function usePullOrder() {
+  const qc = useQueryClient();
+  const companyId = useCompanyId();
+  return useMutation({
+    mutationFn: async (orderId: string) => (await apiClient.post<{ updated: boolean }>(`/channel/orders/${orderId}/pull`)).data,
+    onSuccess: () => invalidateCompanyData(qc, companyId),
   });
 }
 

@@ -1,6 +1,7 @@
 import { PaymentStatusBadge } from '@/features/finance/PaymentStatusBadge';
 import { CopyButton } from '@/components/common/CopyButton';
 import { LineThumb } from './LineThumb';
+import { OrderSyncButton } from './OrderSyncButton';
 import { LineIssue } from './LineIssue';
 import { PackageShipping } from '@/features/fulfillment/PackageShipping';
 import { useState } from 'react';
@@ -197,28 +198,27 @@ export function OrderDetailPage() {
         help="Thanh trên cùng là trạng thái đơn. Nhãn bên cạnh cho biết kiện hàng đang ở bước nào (rê chuột để xem nghĩa). Cột phải là lịch sử."
         onTour={startTour}
         action={
-          canConfirm || canCancel || canPlatformCancel ? (
-            <div className="flex flex-wrap gap-2">
-              {canPlatformCancel && (
-                <Button variant="outline" onClick={() => setDialog('platform-cancel')}>
-                  <XCircle />
-                  Huỷ đơn
-                </Button>
-              )}
-              {canCancel && (
-                <Button variant="outline" onClick={() => setDialog('cancel')}>
-                  <XCircle />
-                  Huỷ đơn
-                </Button>
-              )}
-              {canConfirm && (
-                <Button onClick={confirm} disabled={confirmMut.isPending}>
-                  <CheckCircle2 />
-                  {confirmMut.isPending ? 'Đang xác nhận...' : 'Xác nhận đơn'}
-                </Button>
-              )}
-            </div>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            <OrderSyncButton orderId={order.id} source={order.source} shop={order.shop} />
+            {canPlatformCancel && (
+              <Button variant="outline" onClick={() => setDialog('platform-cancel')}>
+                <XCircle />
+                Huỷ đơn
+              </Button>
+            )}
+            {canCancel && (
+              <Button variant="outline" onClick={() => setDialog('cancel')}>
+                <XCircle />
+                Huỷ đơn
+              </Button>
+            )}
+            {canConfirm && (
+              <Button onClick={confirm} disabled={confirmMut.isPending}>
+                <CheckCircle2 />
+                {confirmMut.isPending ? 'Đang xác nhận...' : 'Xác nhận đơn'}
+              </Button>
+            )}
+          </div>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-1" data-testid="order-status">
