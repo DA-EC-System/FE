@@ -95,9 +95,9 @@ export function DeliveryDialog({ pkg, open, onClose, onConflict }: DeliveryDialo
               name="action"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Kết quả giao hàng</FormLabel>
+                  <FormLabel required>Kết quả giao hàng</FormLabel>
                   <FormControl>
-                    <RadioGroup value={field.value ?? ''} onValueChange={field.onChange} className="grid gap-2">
+                    <RadioGroup required value={field.value ?? ''} onValueChange={field.onChange} className="grid gap-2">
                       {options.map((a) => (
                         <div key={a} className="flex items-center gap-2">
                           <RadioGroupItem id={`delivery-${a}`} value={toDelivery(a)} />
@@ -118,9 +118,9 @@ export function DeliveryDialog({ pkg, open, onClose, onConflict }: DeliveryDialo
                 name="reason"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Lý do</FormLabel>
+                    <FormLabel required>Lý do</FormLabel>
                     <FormControl>
-                      <Textarea rows={3} maxLength={500} {...field} />
+                      <Textarea required rows={3} maxLength={500} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

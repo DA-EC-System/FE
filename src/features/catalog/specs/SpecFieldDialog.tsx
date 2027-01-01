@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { FormTextField } from '@/components/common/FormTextField';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { RowAction } from '@/components/common/RowAction';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -87,6 +88,7 @@ export function SpecFieldDialog({ open, field, onClose, onDone, attachTo }: Spec
   const { control, reset, watch, setError: setFieldError, formState } = form;
   const { fields, append, remove, move } = useFieldArray({ control, name: 'options', keyName: 'key' });
   const input = watch('input');
+  const allowCustom = watch('allowCustom');
 
   useEffect(() => {
     if (open) {
@@ -194,7 +196,7 @@ export function SpecFieldDialog({ open, field, onClose, onDone, attachTo }: Spec
 
         <Form {...form}>
           <form onSubmit={onSubmit} noValidate className="grid min-h-0 gap-4">
-            <FormTextField control={control} name="name" label="Tên thuộc tính" placeholder="Chất liệu" autoFocus />
+            <FormTextField control={control} name="name" label="Tên thuộc tính" required placeholder="Chất liệu" autoFocus />
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 control={control}
@@ -239,7 +241,11 @@ export function SpecFieldDialog({ open, field, onClose, onDone, attachTo }: Spec
 
             {hasOptions(input) && (
               <div className="grid gap-2">
-                <span className="text-sm font-medium">Lựa chọn</span>
+                <span className="text-sm font-medium">
+                  Lựa chọn
+                  {/* Cho thêm giá trị mới thì danh sách được để trống */}
+                  {!allowCustom && <RequiredMark />}
+                </span>
                 <div className="grid max-h-[40vh] gap-2 overflow-y-auto">
                   {fields.map((o, i) => {
                     const locked = Boolean(o.id && inUse.has(o.id));
@@ -281,7 +287,7 @@ export function SpecFieldDialog({ open, field, onClose, onDone, attachTo }: Spec
                     );
                   })}
                 </div>
-                {optionsError && <p className="text-sm text-destructive">{optionsError}</p>}
+                {optionsError && <p className="text-sm text-destructive" data-field-error>{optionsError}</p>}
                 <div>
                   <Button type="button" variant="ghost" size="sm" onClick={() => append({ value: '' })}>
                     <Plus />

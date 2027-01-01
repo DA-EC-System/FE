@@ -15,6 +15,7 @@ import { useSetReorderRule } from '@/api/inventory.api';
 import { getErrorMessage, getProblem } from '@/api/client';
 import { conflictCurrent } from '@/features/identity/shared';
 import type { StockLevel } from '@/types/inventory';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { formatQty, minQtySchema } from './shared';
 
 interface ReorderDialogProps {
@@ -46,6 +47,7 @@ export function ReorderDialog({ level, onClose, onDone }: ReorderDialogProps) {
     const parsed = minQtySchema.safeParse(value);
     if (!parsed.success) {
       setFieldError(parsed.error.issues[0]?.message ?? 'Ngưỡng tồn sai định dạng');
+      focusFirstInvalid();
       return;
     }
     setNotice(null);
@@ -67,10 +69,12 @@ export function ReorderDialog({ level, onClose, onDone }: ReorderDialogProps) {
           severity: 'warning',
           msg: 'Ngưỡng tồn vừa được người khác sửa. Ô đã hiện số mới nhất, chưa có gì thay đổi.',
         });
+        focusFirstInvalid();
         return;
       }
       if (problem?.errors?.minQty) setFieldError(problem.errors.minQty);
       else setNotice({ severity: 'error', msg: getErrorMessage(e) });
+      focusFirstInvalid();
     }
   };
 
@@ -88,7 +92,11 @@ export function ReorderDialog({ level, onClose, onDone }: ReorderDialogProps) {
             </DialogDescription>
           )}
         </DialogHeader>
-        {notice && <AlertMessage severity={notice.severity}>{notice.msg}</AlertMessage>}
+        {notice && (
+          <div data-form-error>
+            <AlertMessage severity={notice.severity}>{notice.msg}</AlertMessage>
+          </div>
+        )}
         {level && (
           <div className="grid gap-4">
             <p className="text-sm">

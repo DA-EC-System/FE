@@ -67,9 +67,9 @@ export function ReasonDialog({
               name="reason"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{label}</FormLabel>
+                  <FormLabel required>{label}</FormLabel>
                   <FormControl>
-                    <Textarea rows={3} autoFocus maxLength={500} data-testid="reason-input" {...field} />
+                    <Textarea required rows={3} autoFocus maxLength={500} data-testid="reason-input" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

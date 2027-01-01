@@ -14,6 +14,8 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFocusInvalidOnSubmit } from '@/components/ui/form';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useSaveSupplier, useSupplierReport, useSuppliers } from '@/api/purchasing.api';
@@ -171,6 +173,7 @@ function SupplierDialog({ supplier, onClose }: { supplier: Supplier | 'new' | nu
     formState: { errors },
   } = useForm<SupplierForm>({ resolver: zodResolver(supplierSchema), defaultValues: EMPTY });
   const active = useWatch({ control, name: 'active' });
+  useFocusInvalidOnSubmit(control);
 
   const load = (s: Supplier | null) => {
     reset(s ? { name: s.name, phone: s.phone, email: s.email, address: s.address, note: s.note, active: s.active } : EMPTY);
@@ -201,6 +204,7 @@ function SupplierDialog({ supplier, onClose }: { supplier: Supplier | 'new' | nu
       if (problem?.code === 'version_conflict' && latest) {
         load(latest);
         setNotice({ severity: 'warning', msg: 'Nhà cung cấp vừa được người khác sửa. Form đã hiện bản mới nhất.' });
+        focusFirstInvalid();
         return;
       }
       let placed = 0;
@@ -211,14 +215,15 @@ function SupplierDialog({ supplier, onClose }: { supplier: Supplier | 'new' | nu
         }
       }
       if (!placed) setNotice({ severity: 'error', msg: getErrorMessage(e) });
+      focusFirstInvalid();
     }
   });
 
   const busy = saveMut.isPending;
   const field = (name: 'name' | 'phone' | 'email', label: string) => (
     <div className="grid gap-1.5">
-      <Label htmlFor={`sup-${name}`}>{label}</Label>
-      <Input id={`sup-${name}`} aria-invalid={Boolean(errors[name])} {...register(name)} />
+      <Label htmlFor={`sup-${name}`} required={name === 'name'}>{label}</Label>
+      <Input id={`sup-${name}`} aria-required={name === 'name' || undefined} aria-invalid={Boolean(errors[name])} {...register(name)} />
       {errors[name] && <p className="text-sm text-destructive">{errors[name]?.message}</p>}
     </div>
   );
@@ -229,7 +234,11 @@ function SupplierDialog({ supplier, onClose }: { supplier: Supplier | 'new' | nu
         <DialogHeader>
           <DialogTitle>{supplier === 'new' ? 'Thêm nhà cung cấp' : 'Sửa nhà cung cấp'}</DialogTitle>
         </DialogHeader>
-        {notice && <AlertMessage severity={notice.severity}>{notice.msg}</AlertMessage>}
+        {notice && (
+          <div data-form-error>
+            <AlertMessage severity={notice.severity}>{notice.msg}</AlertMessage>
+          </div>
+        )}
         <form className="grid gap-4" onSubmit={onSubmit} noValidate>
           {field('name', 'Tên nhà cung cấp')}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -238,11 +247,13 @@ function SupplierDialog({ supplier, onClose }: { supplier: Supplier | 'new' | nu
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="sup-address">Địa chỉ</Label>
-            <Input id="sup-address" {...register('address')} />
+            <Input id="sup-address" aria-invalid={Boolean(errors.address) || undefined} {...register('address')} />
+            {errors.address && <p className="text-sm text-destructive">{errors.address.message}</p>}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="sup-note">Ghi chú</Label>
-            <Textarea id="sup-note" rows={2} {...register('note')} />
+            <Textarea id="sup-note" rows={2} aria-invalid={Boolean(errors.note) || undefined} {...register('note')} />
+            {errors.note && <p className="text-sm text-destructive">{errors.note.message}</p>}
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Switch checked={active} onCheckedChange={(v) => setValue('active', v, { shouldDirty: true })} />

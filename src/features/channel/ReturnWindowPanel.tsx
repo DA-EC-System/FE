@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { getProblem } from '@/api/client';
 import { problemCode, problemMessage } from '@/api/problemMessages';
 import { shopKeys, useUpdateShop } from '@/api/shops.api';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { useAuth } from '@/hooks/useAuth';
 import { useCan } from '@/hooks/usePermission';
 import { PERMISSIONS } from '@/utils/permissions';
@@ -66,6 +67,7 @@ function ReturnWindowEditor({ shop }: { shop: Shop }) {
     const bad = returnDaysError(value);
     if (bad) {
       setError(bad);
+      focusFirstInvalid();
       return;
     }
     const days = Number(value.trim());
@@ -89,6 +91,7 @@ function ReturnWindowEditor({ shop }: { shop: Shop }) {
           }
           setNotice(null);
           setError(problem?.errors?.returnWindowDays ?? problemMessage(err));
+          focusFirstInvalid();
         },
       },
     );
@@ -97,9 +100,10 @@ function ReturnWindowEditor({ shop }: { shop: Shop }) {
   const form = editing && (
     <form className="mt-2 flex flex-wrap items-start gap-2" onSubmit={submit} data-testid="return-window-form" noValidate>
       <div className="grid gap-1">
-        <Label htmlFor="return-window-days">Hạn trả hàng (ngày)</Label>
+        <Label htmlFor="return-window-days" required>Hạn trả hàng (ngày)</Label>
         <Input
           id="return-window-days"
+          required
           name="returnWindowDays"
           type="number"
           inputMode="numeric"

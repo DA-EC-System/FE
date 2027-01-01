@@ -128,7 +128,7 @@ export function GroupFormDialog({ open, group, onClose, onDone }: GroupFormDialo
 
         <Form {...form}>
           <form onSubmit={onSubmit} noValidate className="grid gap-4">
-            <FormTextField control={control} name="name" label="Tên danh mục" autoFocus={!platform} disabled={platform} />
+            <FormTextField control={control} name="name" label="Tên danh mục" required={!platform} autoFocus={!platform} disabled={platform} />
             {!platform && sources.length > 0 && (
               <div className="grid gap-2">
                 <Label htmlFor="copy-template">Dựa trên danh mục</Label>

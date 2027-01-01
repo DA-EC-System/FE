@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertMessage } from '@/components/common/AlertMessage';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { useSetStaffRoles } from '@/api/identity.api';
 import { problemCode, problemMessage } from '@/api/problemMessages';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import type { Role, StaffMember } from '@/types/identity';
 import { RoleChecklist } from './RoleChecklist';
 import { conflictCurrent, STAFF_STATUS_LABELS } from './shared';
@@ -42,6 +44,7 @@ export function EditStaffRolesDialog({ member, roles, onClose, onDone }: EditSta
     if (!current) return;
     if (roleIds.length === 0) {
       setFieldError('Chọn ít nhất một vai trò');
+      focusFirstInvalid();
       return;
     }
     setError(null);
@@ -76,7 +79,17 @@ export function EditStaffRolesDialog({ member, roles, onClose, onDone }: EditSta
           )}
         </DialogHeader>
         {error && <AlertMessage severity="warning">{error}</AlertMessage>}
-        <div className="max-h-72 overflow-y-auto rounded-md border p-1">
+        <span className="-mb-2 text-sm font-medium">
+          Vai trò
+          <RequiredMark />
+        </span>
+        <div
+          // Có lỗi thì cho focus cả khung: ô đầu có thể đang khoá
+          tabIndex={fieldError ? -1 : undefined}
+          aria-invalid={Boolean(fieldError)}
+          aria-describedby={fieldError ? 'staff-roles-error' : undefined}
+          className="max-h-72 overflow-y-auto rounded-md border p-1"
+        >
           <RoleChecklist
             roles={roles}
             value={roleIds}
@@ -86,7 +99,7 @@ export function EditStaffRolesDialog({ member, roles, onClose, onDone }: EditSta
             }}
           />
         </div>
-        {fieldError && <p className="text-sm text-destructive">{fieldError}</p>}
+        {fieldError && <p id="staff-roles-error" className="text-sm text-destructive">{fieldError}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={setRoles.isPending}>
             Huỷ

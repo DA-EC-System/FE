@@ -25,6 +25,7 @@ import { MISSING_LABELS, type VariantMissing } from '@/types/catalog';
 import type { ProductDraft, ProductDraftInput, VariantFactKey } from '@/types/purchasing';
 import { formatDate } from '@/utils/format';
 import { PERMISSIONS } from '@/utils/permissions';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { ProductImagesField, type ImageItem } from '@/features/catalog/ProductImagesField';
 import { SizeChartField } from '@/features/catalog/SizeChartField';
 import { CountryCombobox } from '@/features/catalog/CountryCombobox';
@@ -191,6 +192,7 @@ export function ProductDraftPage() {
     if (Object.keys(fieldErrors).length) {
       setErrors(fieldErrors);
       setNotice({ severity: 'error', msg: 'Có ô số chưa đúng. Xem các ô báo đỏ.' });
+      focusFirstInvalid();
       return;
     }
     const sent = variantRows.map((v) => v.i);
@@ -225,6 +227,8 @@ export function ProductDraftPage() {
       load(next);
       toast.success(`Đã lưu bản soạn ${next.parentName}`);
     } catch (e) {
+      // Tự chờ React vẽ xong lỗi (ô hoặc thông báo đầu trang) rồi mới cuộn tới
+      focusFirstInvalid();
       const problem = getProblem(e);
       if (problem?.code === 'version_conflict') {
         setNotice({ severity: 'warning', msg: 'Có người vừa sửa bản soạn này. Tải lại để xem bản mới rồi sửa tiếp.', reload: true });
@@ -303,7 +307,7 @@ export function ProductDraftPage() {
             <p className="font-medium">{variantLabel(v.optionValues)}</p>
             {v.variantId !== null && <p className="text-xs text-muted-foreground">Đã tạo khi nhập kho. Sửa ở trang sản phẩm.</p>}
             {v.variantId === null && created && <p className="text-xs text-muted-foreground">Chưa về hàng, vẫn sửa được</p>}
-            {rowErr && <p className="text-xs text-destructive-text">{rowErr}</p>}
+            {rowErr && <p data-field-error className="text-xs text-destructive-text">{rowErr}</p>}
           </div>
         );
       },
@@ -379,14 +383,16 @@ export function ProductDraftPage() {
       />
 
       {notice && (
-        <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
-          {notice.msg}
-          {notice.reload && (
-            <Button variant="outline" size="sm" className="ms-2" onClick={() => void reload()}>
-              Tải lại
-            </Button>
-          )}
-        </AlertMessage>
+        <div data-form-error>
+          <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
+            {notice.msg}
+            {notice.reload && (
+              <Button variant="outline" size="sm" className="ms-2" onClick={() => void reload()}>
+                Tải lại
+              </Button>
+            )}
+          </AlertMessage>
+        </div>
       )}
       {closed ? (
         <AlertMessage severity="info" className="mb-4">
@@ -483,14 +489,17 @@ export function ProductDraftPage() {
             <CardTitle>Ảnh sản phẩm</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <ProductImagesField
-              value={form.images}
-              onChange={(images) => patch({ images })}
-              onBusyChange={onBusy}
-              disabled={!productEditable}
-              error={errors.imageFileIds}
-            />
-            <div className="grid gap-1.5">
+            {/* Câu lỗi nằm trong ô ảnh: đánh dấu cả khối để cuộn tới */}
+            <div data-field-error={errors.imageFileIds ? '' : undefined}>
+              <ProductImagesField
+                value={form.images}
+                onChange={(images) => patch({ images })}
+                onBusyChange={onBusy}
+                disabled={!productEditable}
+                error={errors.imageFileIds}
+              />
+            </div>
+            <div className="grid gap-1.5" data-field-error={errors.sizeChartFileId ? '' : undefined}>
               <Label>Bảng kích cỡ</Label>
               <SizeChartField
                 value={form.sizeChart}
@@ -569,7 +578,7 @@ export function ProductDraftPage() {
                     })}
                   </div>
                 )}
-                {errors.optionImages && <p className="text-xs text-destructive">{errors.optionImages}</p>}
+                {errors.optionImages && <p data-field-error className="text-xs text-destructive">{errors.optionImages}</p>}
               </div>
             )}
 

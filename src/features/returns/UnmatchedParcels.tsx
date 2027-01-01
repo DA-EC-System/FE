@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useResolveParcel, useReturns, useUnmatchedParcels } from '@/api/returns.api';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { ROUTES } from '@/router/routes';
 import { formatDateTime } from '@/utils/format';
 import type { UnmatchedParcel } from '@/types/returns';
@@ -44,6 +45,7 @@ export function UnmatchedParcels({ companyId, canProcess }: { companyId: string;
     } catch (e) {
       const errors = getProblem(e)?.errors;
       setError((errors && Object.values(errors)[0]) ?? problemMessage(e));
+      focusFirstInvalid();
     }
   };
 
@@ -130,13 +132,17 @@ export function UnmatchedParcels({ companyId, canProcess }: { companyId: string;
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              if (!target) return setError('Chọn yêu cầu trả');
+              if (!target) {
+                setError('Chọn yêu cầu trả');
+                focusFirstInvalid();
+                return;
+              }
               void run({ kind: 'attach', returnRequestId: target });
             }}
           >
-            <Label htmlFor="attach-target">Yêu cầu đang chờ hàng hoàn về</Label>
+            <Label htmlFor="attach-target" required>Yêu cầu đang chờ hàng hoàn về</Label>
             <Select value={target} onValueChange={setTarget}>
-              <SelectTrigger id="attach-target" className="w-full" aria-invalid={Boolean(error)}>
+              <SelectTrigger id="attach-target" aria-required className="w-full" aria-invalid={Boolean(error)}>
                 <SelectValue placeholder={waiting.isLoading ? 'Đang tải...' : 'Chọn yêu cầu'} />
               </SelectTrigger>
               <SelectContent>

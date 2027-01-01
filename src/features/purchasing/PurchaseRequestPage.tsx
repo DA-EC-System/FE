@@ -23,6 +23,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFocusInvalidOnSubmit } from '@/components/ui/form';
+import { RequiredMark } from '@/components/common/RequiredMark';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -227,6 +230,7 @@ export function PurchaseRequestPage() {
     defaultValues: { supplierId: '', note: '', lines: [] },
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines', keyName: 'key' });
+  useFocusInvalidOnSubmit(control);
   const lines = useWatch({ control, name: 'lines' }) ?? [];
   const supplierId = useWatch({ control, name: 'supplierId' });
 
@@ -324,6 +328,8 @@ export function PurchaseRequestPage() {
   const canCreateReceipt = canReceive && (req?.status === 'ordered' || req?.status === 'partially_received');
 
   const handleError = (e: unknown) => {
+    // Tự chờ React vẽ xong lỗi (ô hoặc thông báo đầu trang) rồi mới cuộn tới
+    focusFirstInvalid();
     const problem = getProblem(e);
     const latest = conflictCurrent<PurchaseRequest>(e);
     if (problem?.code === 'version_conflict' && latest) {
@@ -566,7 +572,7 @@ export function PurchaseRequestPage() {
             )}
           </>
         )}
-        {lineErrors?.variantId && <p className="text-xs text-destructive-text">{lineErrors.variantId.message}</p>}
+        {lineErrors?.variantId && <p data-field-error className="text-xs text-destructive-text">{lineErrors.variantId.message}</p>}
       </>
     );
   };
@@ -583,6 +589,7 @@ export function PurchaseRequestPage() {
     {
       id: 'quantity',
       header: 'Số lượng',
+      headerContent: editable ? <>Số lượng<RequiredMark /></> : undefined,
       numeric: true,
       className: 'w-32',
       render: ({ i }) => {
@@ -607,6 +614,7 @@ export function PurchaseRequestPage() {
           {
             id: 'unitCost',
             header: 'Giá nhập',
+            headerContent: editable ? <>Giá nhập<RequiredMark /></> : undefined,
             numeric: true,
             className: 'w-40',
             render: ({ i }) => {
@@ -748,9 +756,11 @@ export function PurchaseRequestPage() {
       />
 
       {notice && (
-        <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
-          {notice.msg}
-        </AlertMessage>
+        <div data-form-error>
+          <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
+            {notice.msg}
+          </AlertMessage>
+        </div>
       )}
       {source && (
         <AlertMessage severity="info" className="mb-4">
@@ -819,14 +829,14 @@ export function PurchaseRequestPage() {
           <CardContent className="grid gap-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label htmlFor="req-supplier">Nhà cung cấp</Label>
+                <Label htmlFor="req-supplier" required={editable}>Nhà cung cấp</Label>
                 {editable ? (
                   <Select
                     value={supplierId}
                     disabled={suppliersQuery.isLoading}
                     onValueChange={(v) => setValue('supplierId', v, { shouldDirty: true, shouldValidate: true })}
                   >
-                    <SelectTrigger id="req-supplier" className="w-full" aria-invalid={Boolean(errors.supplierId)}>
+                    <SelectTrigger id="req-supplier" className="w-full" aria-required aria-invalid={Boolean(errors.supplierId)}>
                       <SelectValue placeholder={suppliersQuery.isLoading ? 'Đang tải nhà cung cấp…' : 'Chọn nhà cung cấp'} />
                     </SelectTrigger>
                     <SelectContent>
@@ -891,7 +901,11 @@ export function PurchaseRequestPage() {
                 </Button>
               </div>
             )}
-            {linesError && <AlertMessage severity="error">{linesError}</AlertMessage>}
+            {linesError && (
+              <div data-field-error>
+                <AlertMessage severity="error">{linesError}</AlertMessage>
+              </div>
+            )}
 
             <div className="overflow-hidden rounded-md border" data-guide="pr-lines" data-testid="request-lines">
               <EditableGrid
@@ -1157,8 +1171,8 @@ function OrderDialog({
           Số lượng chưa nhận được cộng vào Hàng đang về của từng SKU. Kho tạo phiếu nhập kho khi hàng tới.
         </p>
         <div className="grid gap-1.5">
-          <Label htmlFor="order-date">
-            Ngày giao dự kiến<span className="text-destructive"> *</span>
+          <Label htmlFor="order-date" required>
+            Ngày giao dự kiến
           </Label>
           <Input id="order-date" type="date" required aria-required value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={Boolean(error)} />
           {error && <p className="text-sm text-destructive">{error}</p>}
@@ -1176,6 +1190,7 @@ function OrderDialog({
             onClick={() => {
               if (!date) {
                 setError('Nhập ngày NCC hẹn giao');
+                focusFirstInvalid();
                 return;
               }
               onOrder({ expectedDeliveryDate: date, supplierOrderCode: code.trim() || null });

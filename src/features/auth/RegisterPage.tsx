@@ -13,6 +13,7 @@ import { useCooldown } from './useCooldown';
 import { clearPendingRegistration, loadPendingRegistration, savePendingRegistration } from '@/lib/registrationResume';
 import { useRegisterCompany, useResendRegistration, useVerifyRegistration } from '@/hooks/useAuth';
 import { getErrorMessage, getProblem, retryAfterSeconds } from '@/api/client';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { ROUTES } from '@/router/routes';
 import type { RegistrationStatus } from '@/types/auth';
 
@@ -107,6 +108,7 @@ export function RegisterPage() {
     }
     if (unmapped.length > 0) setError(unmapped.join(' '));
     else if (Object.keys(errors).length === 0) setError(getErrorMessage(e));
+    focusFirstInvalid();
   };
 
   const backToForm = (message: string | null) => {
@@ -155,7 +157,10 @@ export function RegisterPage() {
             backToForm(null);
             return showFormErrors(e);
           }
-          if (problem?.errors?.code) return setFieldError('code', { message: problem.errors.code });
+          if (problem?.errors?.code) {
+            setFieldError('code', { message: problem.errors.code });
+            return focusFirstInvalid();
+          }
           setError(getErrorMessage(e));
         },
       },
@@ -196,9 +201,11 @@ export function RegisterPage() {
     >
       <StepIndicator current={step.kind === 'form' ? 1 : 2} />
       {error && (
-        <AlertMessage severity="error" className="mb-4" onClose={() => setError(null)}>
-          {error}
-        </AlertMessage>
+        <div data-form-error>
+          <AlertMessage severity="error" className="mb-4" onClose={() => setError(null)}>
+            {error}
+          </AlertMessage>
+        </div>
       )}
       {notice && step.kind === 'code' && (
         <AlertMessage severity="info" className="mb-4" onClose={() => setNotice(null)}>

@@ -102,6 +102,7 @@ export function ShopTokenForm({
           control={control}
           name="accessToken"
           label="Mã truy cập (access token)"
+          required
           password
           autoComplete="off"
           className="[&_input]:font-mono"

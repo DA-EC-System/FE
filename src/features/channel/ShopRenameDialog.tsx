@@ -8,6 +8,7 @@ import { getProblem } from '@/api/client';
 import { problemCode, problemMessage } from '@/api/problemMessages';
 import { useUpdateShop } from '@/api/shops.api';
 import type { Shop } from '@/types/shop';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { shopDisplayName } from './shopList';
 
 /** Giới hạn của BE (CHECK `shops_display_name`, commerio-backend#565) */
@@ -44,6 +45,7 @@ function RenameContent({ shop, onClose, onConflict }: { shop: Shop; onClose: () 
     e.preventDefault();
     if (trimmed.length > DISPLAY_NAME_MAX) {
       setError(`Tên hiển thị tối đa ${DISPLAY_NAME_MAX} ký tự`);
+      focusFirstInvalid();
       return;
     }
     const displayName = trimmed || null;
@@ -63,6 +65,7 @@ function RenameContent({ shop, onClose, onConflict }: { shop: Shop; onClose: () 
           }
           setNotice(null);
           setError(getProblem(err)?.errors?.displayName ?? problemMessage(err));
+          focusFirstInvalid();
         },
       },
     );

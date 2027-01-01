@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RequiredMark } from '@/components/common/RequiredMark';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -402,6 +404,16 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   const confirmSecondPerson = options.some((o) => o.transition.action === confirm && o.transition.needsSecondPerson);
 
   /** Lỗi 409/422 từ BE: hiện tại ô, hoặc nạp bản mới nhất khi phiếu vừa bị người khác đổi */
+  /** Đưa tới dòng sai đầu tiên của bảng kiểm kê (bỏ lọc, mở trang có dòng, focus ô) */
+  const goToBadRow = (bad: Set<number>) => {
+    const order = visibleRows((getValues('lines') ?? []).map(toSheetRow), 'all', '', { group: isOpening });
+    const first = order.find((i) => bad.has(i)) ?? [...bad][0];
+    setSheetFilter('all');
+    setSheetSearch('');
+    setSheetPage(Math.floor(order.indexOf(first) / sheetPageSize) + 1);
+    setFocusRow(first);
+  };
+
   const handleError = (e: unknown) => {
     const problem = getProblem(e);
     const latest = conflictCurrent<StockDoc>(e);
@@ -411,6 +423,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
         severity: 'warning',
         msg: 'Phiếu vừa được người khác sửa, duyệt hoặc hoàn thành. Form đã hiện bản mới nhất, chưa có gì thay đổi.',
       });
+      focusFirstInvalid();
       return;
     }
     if (problem?.code === 'not_draft' || problem?.code === 'invalid_transition') {
@@ -419,17 +432,24 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     }
     const fieldErrors = problem?.errors ?? {};
     let placed = 0;
+    const badRows = new Set<number>();
     for (const [path, message] of Object.entries(fieldErrors)) {
       const m = /^lines\.(\d+)\.(variantId|quantity|counted|scanned|resell|unitCost)$/.exec(path);
       if (m) {
         setError(`lines.${Number(m[1])}.${m[2] as 'quantity'}`, { message });
         if (m[2] === 'unitCost') setCostAlert(true);
+        badRows.add(Number(m[1]));
         placed++;
       } else if (path === 'note') {
         setError('note', { message });
         placed++;
       }
     }
+    // Bảng kiểm kê có trang và bộ lọc: đi qua goToBadRow; còn lại thì cuộn tới ô lỗi hoặc thông báo
+    if (isStocktake && badRows.size && (withCost || !openingCostErrorCount(fieldErrors))) {
+      focusCost.current = openingCostErrorCount(fieldErrors) === placed;
+      goToBadRow(badRows);
+    } else focusFirstInvalid();
     // Không xem được giá vốn nên không có ô để sửa: chỉ ra ai điền được, thay câu lỗi chung
     const costErrors = isOpening && !withCost ? openingCostErrorCount(fieldErrors) : 0;
     if (costErrors > 0) {
@@ -492,18 +512,18 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     const bad = new Set(isStocktake && Array.isArray(errs.lines) ? errs.lines.flatMap((e, i) => (e ? [i] : [])) : []);
     if (!bad.size) {
       const first = firstFormError(errs);
-      if (!first) return;
+      if (!first) {
+        // Lỗi cả danh sách dòng (`lines.root`) đã hiện trên bảng
+        focusFirstInvalid();
+        return;
+      }
       const row = /^lines\.(\d+)\./.exec(first.path);
       const sku = row ? getValues(`lines.${Number(row[1])}.sku`) : undefined;
       setNotice({ severity: 'error', msg: `Chưa lưu được phiếu${sku ? `, dòng ${sku}` : ''}: ${first.message}` });
+      focusFirstInvalid();
       return;
     }
-    const order = visibleRows((getValues('lines') ?? []).map(toSheetRow), 'all', '', { group: isOpening });
-    const first = order.find((i) => bad.has(i)) ?? [...bad][0];
-    setSheetFilter('all');
-    setSheetSearch('');
-    setSheetPage(Math.floor(order.indexOf(first) / sheetPageSize) + 1);
-    setFocusRow(first);
+    goToBadRow(bad);
     setSheetStatus(`${bad.size} dòng nhập chưa đúng. Đã đưa tới dòng sai đầu tiên.`);
   };
 
@@ -632,6 +652,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
           {...register(`lines.${i}.${key}`)}
           aria-label={`${label} ${sku}`}
           inputMode="numeric"
+          aria-required
           aria-invalid={Boolean(err)}
           aria-describedby={err ? errId : undefined}
           className="h-8 text-right"
@@ -698,9 +719,11 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
       />
 
       {notice && (
-        <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
-          {notice.msg}
-        </AlertMessage>
+        <div data-form-error>
+          <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
+            {notice.msg}
+          </AlertMessage>
+        </div>
       )}
 
       {doc?.needsDecision && (
@@ -791,8 +814,8 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
 
           {editable ? (
             <div className="grid gap-1.5">
-              <Label htmlFor="doc-note">{noteLabel}</Label>
-              <Textarea id="doc-note" rows={2} aria-invalid={Boolean(errors.note)} {...register('note')} />
+              <Label htmlFor="doc-note" required={hasQuantity}>{noteLabel}</Label>
+              <Textarea id="doc-note" rows={2} aria-required={hasQuantity || undefined} aria-invalid={Boolean(errors.note)} {...register('note')} />
               {errors.note && <p className="text-sm text-destructive">{errors.note.message}</p>}
             </div>
           ) : (
@@ -827,7 +850,11 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
               />
             </div>
           )}
-          {linesError && <AlertMessage severity="error">{linesError}</AlertMessage>}
+          {linesError && (
+            <div data-field-error>
+              <AlertMessage severity="error">{linesError}</AlertMessage>
+            </div>
+          )}
 
           {embedded?.intro}
           {isStocktake && fields.length > 0 && (
@@ -929,28 +956,28 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
                     <>
                       {hasPlatform && <TableHead className="w-28 text-right">Tồn trên sàn</TableHead>}
                       <TableHead className="w-28 text-right">Tồn hệ thống</TableHead>
-                      <TableHead className="w-32 text-right">Thực tế</TableHead>
+                      <TableHead className="w-32 text-right">Thực tế{editable && <RequiredMark />}</TableHead>
                       <TableHead className="w-28 text-right">Chênh lệch</TableHead>
                     </>
                   )}
                   {isInspection && (
                     <>
                       <TableHead className="w-24 text-right">Dự kiến</TableHead>
-                      <TableHead className="w-28 text-right">Đã quét</TableHead>
-                      <TableHead className="w-28 text-right">Bán lại</TableHead>
-                      <TableHead className="w-28 text-right">Hỏng</TableHead>
-                      <TableHead className="w-28 text-right">Trả hàng NCC</TableHead>
+                      <TableHead className="w-28 text-right">Đã quét{editable && <RequiredMark />}</TableHead>
+                      <TableHead className="w-28 text-right">Bán lại{editable && <RequiredMark />}</TableHead>
+                      <TableHead className="w-28 text-right">Hỏng{editable && <RequiredMark />}</TableHead>
+                      <TableHead className="w-28 text-right">Trả hàng NCC{editable && <RequiredMark />}</TableHead>
                       <TableHead className="w-20 text-right">Thiếu</TableHead>
                     </>
                   )}
-                  {!isStocktake && !isInspection && <TableHead className="w-40 text-right">Số lượng</TableHead>}
+                  {!isStocktake && !isInspection && <TableHead className="w-40 text-right">Số lượng{editable && hasQuantity && <RequiredMark />}</TableHead>}
                   {showCost && <TableHead className="w-40 text-right">Giá vốn</TableHead>}
                   {costEditable && (
                     <TableHead
                       className="w-44 text-right"
                       title="Giá mua trung bình của số hàng đếm được, dùng để tính lãi của đơn bán từ hàng đang có. Phiếu mới lập điền sẵn giá vốn bình quân hiện có của SKU."
                     >
-                      Giá vốn đầu kỳ <span className="text-destructive">*</span>
+                      Giá vốn đầu kỳ<RequiredMark />
                     </TableHead>
                   )}
                   {editable && <TableHead className="w-12" />}
@@ -1007,7 +1034,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
                             </Badge>
                           )}
                         </p>
-                        <p className={cn('text-xs', lineErrors?.variantId ? 'text-destructive' : 'text-muted-foreground')}>
+                        <p data-field-error={lineErrors?.variantId ? '' : undefined} className={cn('text-xs', lineErrors?.variantId ? 'text-destructive' : 'text-muted-foreground')}>
                           {lineErrors?.variantId?.message ??
                             `${f.productName}${f.attributesLabel ? ` · ${f.attributesLabel}` : ''}`}
                         </p>
@@ -1102,6 +1129,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
                                       onBlur={field.onBlur}
                                       data-cost-input
                                       aria-label={`Giá vốn đầu kỳ ${f.sku}`}
+                                      aria-required={(counted ?? 0) > 0 || undefined}
                                       aria-invalid={Boolean(err)}
                                       aria-describedby={err ? errId : undefined}
                                       className="h-8"

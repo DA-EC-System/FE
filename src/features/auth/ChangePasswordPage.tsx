@@ -10,6 +10,7 @@ import { AuthShell } from './AuthShell';
 import { changePasswordSchema, type ChangePasswordForm } from './schemas';
 import { useAuth, useChangePassword, useLogout } from '@/hooks/useAuth';
 import { getErrorMessage, getProblem } from '@/api/client';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { ROUTES } from '@/router/routes';
 
 /**
@@ -51,6 +52,7 @@ export function ChangePasswordPage() {
             setFieldError('currentPassword', { message: fields.currentPassword });
           if (fields.newPassword) setFieldError('newPassword', { message: fields.newPassword });
           if (!fields.currentPassword && !fields.newPassword) setError(getErrorMessage(e));
+          else focusFirstInvalid();
         },
       },
     );
@@ -85,6 +87,7 @@ export function ChangePasswordPage() {
               control={control}
               name="currentPassword"
               label={forced ? 'Mật khẩu tạm thời' : 'Mật khẩu hiện tại'}
+              required
               password
               autoComplete="current-password"
               autoFocus
@@ -93,6 +96,7 @@ export function ChangePasswordPage() {
               control={control}
               name="newPassword"
               label="Mật khẩu mới"
+              required
               password
               autoComplete="new-password"
               description="Tối thiểu 8 ký tự, có chữ và số."
@@ -101,6 +105,7 @@ export function ChangePasswordPage() {
               control={control}
               name="confirmPassword"
               label="Nhập lại mật khẩu mới"
+              required
               password
               autoComplete="new-password"
             />

@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Form, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCreateRole, usePermissionCatalog, useUpdateRole } from '@/api/identity.api';
 import { getErrorMessage, getProblem } from '@/api/client';
@@ -133,61 +133,67 @@ export function RoleFormDialog({
 
         <Form {...form}>
           <form onSubmit={onSubmit} noValidate className="grid min-h-0 gap-4">
-            {!readOnly && <FormTextField control={control} name="name" label="Tên vai trò" autoFocus />}
+            {!readOnly && <FormTextField control={control} name="name" label="Tên vai trò" required autoFocus />}
             <FormField
               control={control}
               name="permissions"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem>
-                  {!readOnly && <FormLabel>Quyền</FormLabel>}
-                  <div className="grid max-h-[50vh] gap-3 overflow-y-auto sm:grid-cols-2">
-                    {catalog.isLoading && <Skeleton className="h-40 sm:col-span-2" />}
-                    {groups.map(([module, defs]) => (
-                      <fieldset key={module} className="rounded-md border p-3" data-module={module}>
-                        <legend className="px-1 text-sm font-semibold">
-                          {MODULE_LABELS[module as keyof typeof MODULE_LABELS] ?? module}
-                        </legend>
-                        <div className="grid gap-1.5">
-                          {defs.map((d) => {
-                            const notHeld = !readOnly && !held.has(d.code);
-                            const disabled = readOnly || notHeld;
-                            const id = `perm-${d.code}`;
-                            return (
-                              <BlockedReason key={d.code} reason={notHeld ? NOT_HELD : null}>
-                              <label
-                                htmlFor={id}
-                                // Ô bị khoá không nhận focus: cho nhãn nhận Tab để đọc được lý do
-                                tabIndex={notHeld ? 0 : undefined}
-                                className={cn(
-                                  'flex items-start gap-2 rounded-sm text-sm',
-                                  disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
-                                  readOnly && 'opacity-100',
-                                )}
-                              >
-                                <Checkbox
-                                  id={id}
-                                  className="mt-0.5"
-                                  value={d.code}
-                                  disabled={disabled}
-                                  checked={field.value.includes(d.code)}
-                                  onCheckedChange={(checked) =>
-                                    field.onChange(
-                                      checked
-                                        ? [...field.value, d.code]
-                                        : field.value.filter((c) => c !== d.code),
-                                    )
-                                  }
-                                />
-                                {/* Mã quyền chỉ hiện khi rê chuột, để danh sách dễ đọc */}
-                                <span title={d.code}>{d.label}</span>
-                              </label>
-                              </BlockedReason>
-                            );
-                          })}
-                        </div>
-                      </fieldset>
-                    ))}
-                  </div>
+                  {!readOnly && <FormLabel required>Quyền</FormLabel>}
+                  <FormControl>
+                    <div
+                      // Có lỗi thì cho focus cả khung: ô đầu có thể đang khoá
+                      tabIndex={fieldState.error ? -1 : undefined}
+                      className="grid max-h-[50vh] gap-3 overflow-y-auto sm:grid-cols-2"
+                    >
+                      {catalog.isLoading && <Skeleton className="h-40 sm:col-span-2" />}
+                      {groups.map(([module, defs]) => (
+                        <fieldset key={module} className="rounded-md border p-3" data-module={module}>
+                          <legend className="px-1 text-sm font-semibold">
+                            {MODULE_LABELS[module as keyof typeof MODULE_LABELS] ?? module}
+                          </legend>
+                          <div className="grid gap-1.5">
+                            {defs.map((d) => {
+                              const notHeld = !readOnly && !held.has(d.code);
+                              const disabled = readOnly || notHeld;
+                              const id = `perm-${d.code}`;
+                              return (
+                                <BlockedReason key={d.code} reason={notHeld ? NOT_HELD : null}>
+                                <label
+                                  htmlFor={id}
+                                  // Ô bị khoá không nhận focus: cho nhãn nhận Tab để đọc được lý do
+                                  tabIndex={notHeld ? 0 : undefined}
+                                  className={cn(
+                                    'flex items-start gap-2 rounded-sm text-sm',
+                                    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+                                    readOnly && 'opacity-100',
+                                  )}
+                                >
+                                  <Checkbox
+                                    id={id}
+                                    className="mt-0.5"
+                                    value={d.code}
+                                    disabled={disabled}
+                                    checked={field.value.includes(d.code)}
+                                    onCheckedChange={(checked) =>
+                                      field.onChange(
+                                        checked
+                                          ? [...field.value, d.code]
+                                          : field.value.filter((c) => c !== d.code),
+                                      )
+                                    }
+                                  />
+                                  {/* Mã quyền chỉ hiện khi rê chuột, để danh sách dễ đọc */}
+                                  <span title={d.code}>{d.label}</span>
+                                </label>
+                                </BlockedReason>
+                              );
+                            })}
+                          </div>
+                        </fieldset>
+                      ))}
+                    </div>
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}

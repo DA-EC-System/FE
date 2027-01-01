@@ -11,6 +11,7 @@ import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
 import { useAuth } from '@/hooks/useAuth';
 import { ROUTES } from '@/router/routes';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import type { StockLevel } from '@/types/inventory';
 import type { PurchaseRequest } from '@/types/purchasing';
 import { formatQty } from './shared';
@@ -72,7 +73,10 @@ export function AddToRequestDialog({
     };
     setErrs(next);
     setError(null);
-    if (next.quantity || next.supplierId) return;
+    if (next.quantity || next.supplierId) {
+      focusFirstInvalid();
+      return;
+    }
     try {
       const request = await mut.mutateAsync({
         requestId: chosen === NEW_DRAFT ? null : chosen,
@@ -86,6 +90,7 @@ export function AddToRequestDialog({
       if (fieldErrors.quantity || fieldErrors.supplierId || fieldErrors.requestId) {
         setErrs({ quantity: fieldErrors.quantity, supplierId: fieldErrors.supplierId, target: fieldErrors.requestId });
       } else setError(problemMessage(e));
+      focusFirstInvalid();
     }
   };
 
@@ -99,7 +104,11 @@ export function AddToRequestDialog({
             {level?.incoming ? `, hàng đang về ${formatQty(level.incoming)}` : ''}
           </DialogDescription>
         </DialogHeader>
-        {error && <AlertMessage severity="error">{error}</AlertMessage>}
+        {error && (
+          <div data-form-error>
+            <AlertMessage severity="error">{error}</AlertMessage>
+          </div>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="add-target">Đề nghị nhập hàng</Label>
           <Select value={chosen} onValueChange={setTarget} disabled={loadingDrafts}>
@@ -119,9 +128,9 @@ export function AddToRequestDialog({
         </div>
         {chosen === NEW_DRAFT && !loadingDrafts && (
           <div className="grid gap-1.5">
-            <Label htmlFor="add-supplier">Nhà cung cấp</Label>
+            <Label htmlFor="add-supplier" required>Nhà cung cấp</Label>
             <Select value={supplierId} onValueChange={setSupplierId} disabled={suppliersQuery.isLoading}>
-              <SelectTrigger id="add-supplier" className="w-full" aria-invalid={Boolean(errs.supplierId)}>
+              <SelectTrigger id="add-supplier" className="w-full" aria-required aria-invalid={Boolean(errs.supplierId)}>
                 <SelectValue placeholder={suppliersQuery.isLoading ? 'Đang tải nhà cung cấp…' : 'Chọn nhà cung cấp'} />
               </SelectTrigger>
               <SelectContent>
@@ -144,11 +153,12 @@ export function AddToRequestDialog({
           </div>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor="add-qty">Số lượng</Label>
+          <Label htmlFor="add-qty" required>Số lượng</Label>
           <Input
             id="add-qty"
             inputMode="numeric"
             value={qty}
+            required
             aria-invalid={Boolean(errs.quantity)}
             onChange={(e) => setQty(e.target.value)}
           />

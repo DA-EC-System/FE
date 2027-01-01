@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Trash2 } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { FormTextField } from '@/components/common/FormTextField';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { RowAction } from '@/components/common/RowAction';
 import { Button } from '@/components/ui/button';
 import {
@@ -134,12 +135,16 @@ export function AttributeFormDialog({ open, attribute, onClose, onDone }: Attrib
               control={control}
               name="name"
               label="Tên thuộc tính"
+              required
               placeholder="Màu sắc"
               autoFocus
             />
             <div className="grid gap-2">
               <div className="grid grid-cols-[1fr_7rem_2rem] gap-2 text-sm font-medium">
-                <span>Giá trị</span>
+                <span>
+                  Giá trị
+                  <RequiredMark />
+                </span>
                 <span>Mã trong SKU</span>
               </div>
               <div className="grid max-h-[45vh] gap-2 overflow-y-auto">
@@ -159,6 +164,7 @@ export function AttributeFormDialog({ open, attribute, onClose, onDone }: Attrib
                             <FormControl>
                               <Input
                                 {...field}
+                                required
                                 placeholder={`Giá trị ${i + 1}`}
                                 aria-label={`Giá trị ${i + 1}`}
                                 onChange={(e) => {
@@ -210,7 +216,7 @@ export function AttributeFormDialog({ open, attribute, onClose, onDone }: Attrib
                   );
                 })}
               </div>
-              {valuesError && <p className="text-sm text-destructive">{valuesError}</p>}
+              {valuesError && <p className="text-sm text-destructive" data-field-error>{valuesError}</p>}
               <div>
                 <Button type="button" variant="ghost" size="sm" onClick={() => append({ value: '', code: '' })}>
                   <Plus />

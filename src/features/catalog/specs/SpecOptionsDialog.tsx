@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAddSpecOption, useDeleteSpecOption, useSpecFields } from '@/api/catalog.api';
 import { getProblem } from '@/api/client';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { problemCode, problemMessage } from '@/api/problemMessages';
 import type { SpecField } from '@/types/catalog';
 import { splitByScope } from '../scope';
@@ -46,8 +47,12 @@ export function SpecOptionsDialog({ field, onClose }: SpecOptionsDialogProps) {
     e.preventDefault();
     if (!live) return;
     const v = value.trim();
-    if (!v) return setError({ value: 'Nhập lựa chọn' });
-    if (v.length > 60) return setError({ value: 'Tối đa 60 ký tự' });
+    const invalid = !v ? 'Nhập lựa chọn' : v.length > 60 ? 'Tối đa 60 ký tự' : null;
+    if (invalid) {
+      setError({ value: invalid });
+      focusFirstInvalid();
+      return;
+    }
     setError({});
     try {
       const created = await addMut.mutateAsync({ fieldId: live.id, value: v });
@@ -58,6 +63,7 @@ export function SpecOptionsDialog({ field, onClose }: SpecOptionsDialogProps) {
       if (problemCode(err) === 'name_taken') setError({ value: fields.value ?? 'Đã có lựa chọn này' });
       else if (fields.value) setError({ value: fields.value });
       else setError({ form: problemMessage(err) });
+      focusFirstInvalid();
     }
   };
 
@@ -137,9 +143,10 @@ export function SpecOptionsDialog({ field, onClose }: SpecOptionsDialogProps) {
 
             <form onSubmit={add} noValidate className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start">
               <div className="grid gap-1.5">
-                <Label htmlFor="spec-option-new">Lựa chọn mới</Label>
+                <Label htmlFor="spec-option-new" required>Lựa chọn mới</Label>
                 <Input
                   id="spec-option-new"
+                  required
                   value={value}
                   maxLength={60}
                   onChange={(e) => setValue(e.target.value)}

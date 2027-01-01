@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Form, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useCreateInvitation } from '@/api/identity.api';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
@@ -167,12 +167,15 @@ export function InviteStaffDialog({ open, roles, onClose, fixedRole }: InviteSta
               <FormField
                 control={control}
                 name="roleIds"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <FormItem>
-                    <FormLabel>Vai trò</FormLabel>
-                    <div className="max-h-64 overflow-y-auto rounded-md border p-1">
-                      <RoleChecklist roles={roles} value={field.value} onChange={field.onChange} />
-                    </div>
+                    <FormLabel required>Vai trò</FormLabel>
+                    <FormControl>
+                      {/* Có lỗi thì cho focus cả khung: ô đầu có thể đang khoá */}
+                      <div tabIndex={fieldState.error ? -1 : undefined} className="max-h-64 overflow-y-auto rounded-md border p-1">
+                        <RoleChecklist roles={roles} value={field.value} onChange={field.onChange} />
+                      </div>
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

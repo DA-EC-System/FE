@@ -94,9 +94,9 @@ export function CancelOrderDialog({ order, open, onClose, onConflict }: CancelOr
               name="reason"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Lý do huỷ</FormLabel>
+                  <FormLabel required>Lý do huỷ</FormLabel>
                   <FormControl>
-                    <Textarea rows={3} autoFocus maxLength={500} {...field} />
+                    <Textarea required rows={3} autoFocus maxLength={500} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

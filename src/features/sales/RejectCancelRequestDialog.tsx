@@ -108,9 +108,9 @@ export function RejectCancelRequestDialog({ order, open, onClose, onConflict }: 
                 name="rejectReasonId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Lý do từ chối (theo sàn)</FormLabel>
+                    <FormLabel required>Lý do từ chối (theo sàn)</FormLabel>
                     <FormControl>
-                      <RadioGroup value={field.value} onValueChange={field.onChange} aria-label="Lý do từ chối">
+                      <RadioGroup required value={field.value} onValueChange={field.onChange} aria-label="Lý do từ chối">
                         {items.map((r) => (
                           <div key={r.id} className="flex items-center gap-3">
                             <RadioGroupItem id={`reject-reason-${r.id}`} value={r.id} />
@@ -128,7 +128,7 @@ export function RejectCancelRequestDialog({ order, open, onClose, onConflict }: 
             )}
             {/* Danh sách rỗng mà BE vẫn đòi lý do: báo ngay dưới câu xác nhận */}
             {reasons.data && !needReason && form.formState.errors.rejectReasonId && (
-              <p className="text-sm text-destructive">{form.formState.errors.rejectReasonId.message}</p>
+              <p className="text-sm text-destructive" data-field-error>{form.formState.errors.rejectReasonId.message}</p>
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} disabled={loading}>

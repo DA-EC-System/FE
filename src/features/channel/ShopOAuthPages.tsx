@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { useShopCallback, useShopPlatforms } from '@/api/shops.api';
 import { useAuth } from '@/hooks/useAuth';
 import { ROUTES } from '@/router/routes';
@@ -229,7 +230,7 @@ export function MockOAuthPage() {
       shopName: shopName.trim() ? undefined : 'Nhập tên gian hàng',
     };
     setErrors(next);
-    if (next.externalShopId || next.shopName) return;
+    if (next.externalShopId || next.shopName) return focusFirstInvalid();
     const code = btoa(encodeURIComponent(JSON.stringify({ externalShopId: externalShopId.trim(), shopName: shopName.trim() })));
     finish({ ...approveParams, code });
   };
@@ -249,9 +250,10 @@ export function MockOAuthPage() {
         <CardContent className="grid gap-4">
           {!target && <AlertMessage severity="error">Địa chỉ quay về không hợp lệ.</AlertMessage>}
           <div className="grid gap-2">
-            <Label htmlFor="mock-shop-id">ID gian hàng trên sàn</Label>
+            <Label htmlFor="mock-shop-id" required>ID gian hàng trên sàn</Label>
             <Input
               id="mock-shop-id"
+              required
               value={externalShopId}
               aria-invalid={Boolean(errors.externalShopId)}
               onChange={(e) => setExternalShopId(e.target.value)}
@@ -259,9 +261,10 @@ export function MockOAuthPage() {
             {errors.externalShopId && <p className="text-sm text-destructive">{errors.externalShopId}</p>}
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="mock-shop-name">Tên gian hàng</Label>
+            <Label htmlFor="mock-shop-name" required>Tên gian hàng</Label>
             <Input
               id="mock-shop-name"
+              required
               value={shopName}
               aria-invalid={Boolean(errors.shopName)}
               onChange={(e) => setShopName(e.target.value)}

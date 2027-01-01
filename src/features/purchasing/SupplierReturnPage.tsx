@@ -19,6 +19,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFocusInvalidOnSubmit } from '@/components/ui/form';
+import { RequiredMark } from '@/components/common/RequiredMark';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -128,6 +131,7 @@ export function SupplierReturnPage() {
     defaultValues: { supplierId: '', note: '', lines: [] },
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines', keyName: 'key' });
+  useFocusInvalidOnSubmit(control);
   const lines = useWatch({ control, name: 'lines' }) ?? [];
   const supplierId = useWatch({ control, name: 'supplierId' });
 
@@ -169,6 +173,8 @@ export function SupplierReturnPage() {
   const options = ret ? withApprovalHint(supplierReturnMachine, ret.status, baseOptions) : baseOptions;
 
   const handleError = (e: unknown) => {
+    // Tự chờ React vẽ xong lỗi (ô hoặc thông báo đầu trang) rồi mới cuộn tới
+    focusFirstInvalid();
     const problem = getProblem(e);
     const latest = conflictCurrent<SupplierReturn>(e);
     if (problem?.code === 'version_conflict' && latest) {
@@ -330,9 +336,11 @@ export function SupplierReturnPage() {
       />
 
       {notice && (
-        <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
-          {notice.msg}
-        </AlertMessage>
+        <div data-form-error>
+          <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
+            {notice.msg}
+          </AlertMessage>
+        </div>
       )}
 
       {ret && (
@@ -396,14 +404,14 @@ export function SupplierReturnPage() {
           <CardContent className="grid gap-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label htmlFor="ret-supplier">Nhà cung cấp</Label>
+                <Label htmlFor="ret-supplier" required={editable}>Nhà cung cấp</Label>
                 {editable ? (
                   <Select
                     value={supplierId}
                     disabled={suppliersQuery.isLoading}
                     onValueChange={(v) => setValue('supplierId', v, { shouldDirty: true })}
                   >
-                    <SelectTrigger id="ret-supplier" className="w-full" aria-invalid={Boolean(errors.supplierId)}>
+                    <SelectTrigger id="ret-supplier" className="w-full" aria-required aria-invalid={Boolean(errors.supplierId)}>
                       <SelectValue
                         placeholder={
                           suppliersQuery.isLoading ? 'Đang tải NCC…' : 'Chọn NCC (bắt buộc khi gửi duyệt)'
@@ -454,7 +462,11 @@ export function SupplierReturnPage() {
                 }}
               />
             )}
-            {linesError && <AlertMessage severity="error">{linesError}</AlertMessage>}
+            {linesError && (
+              <div data-field-error>
+                <AlertMessage severity="error">{linesError}</AlertMessage>
+              </div>
+            )}
 
             <div className="overflow-x-auto rounded-md border" data-guide="sr-lines">
               <Table data-testid="return-lines">
@@ -462,7 +474,7 @@ export function SupplierReturnPage() {
                   <TableRow>
                     <TableHead>SKU</TableHead>
                     <TableHead className="w-36 text-right">Hàng lỗi/chờ kiểm</TableHead>
-                    <TableHead className="w-32 text-right">SL trả</TableHead>
+                    <TableHead className="w-32 text-right">SL trả{editable && <RequiredMark />}</TableHead>
                     {showCost && <TableHead className="w-36 text-right">Giá vốn</TableHead>}
                     {editable && <TableHead className="w-12" />}
                   </TableRow>
@@ -486,6 +498,11 @@ export function SupplierReturnPage() {
                             {f.productName}
                             {f.attributesLabel ? ` · ${f.attributesLabel}` : ''}
                           </p>
+                          {errors.lines?.[i]?.variantId && (
+                            <p data-field-error className="text-xs text-destructive">
+                              {errors.lines[i]?.variantId?.message}
+                            </p>
+                          )}
                         </TableCell>
                         <TableCell className="text-right">{formatQty(f.quarantine)}</TableCell>
                         <TableCell className="text-right">
@@ -495,6 +512,7 @@ export function SupplierReturnPage() {
                                 {...register(`lines.${i}.quantity`)}
                                 aria-label={`SL trả ${f.sku}`}
                                 inputMode="numeric"
+                                aria-required
                                 aria-invalid={Boolean(err)}
                                 className="h-8 text-right"
                               />
@@ -610,6 +628,7 @@ function RefundDialog({
     const parsed = refundSchema.safeParse(text);
     if (!parsed.success) {
       setFieldError(parsed.error.issues[0]?.message ?? 'Số tiền không hợp lệ');
+      focusFirstInvalid();
       return;
     }
     setFieldError(null);
@@ -624,8 +643,8 @@ function RefundDialog({
         </DialogHeader>
         {error && <AlertMessage severity="error">{error}</AlertMessage>}
         <div className="grid gap-1.5">
-          <Label htmlFor="refund-amount">Số tiền NCC hoàn (VNĐ)</Label>
-          <MoneyInput id="refund-amount" value={text} aria-invalid={Boolean(fieldError)} onChange={setText} />
+          <Label htmlFor="refund-amount" required>Số tiền NCC hoàn (VNĐ)</Label>
+          <MoneyInput id="refund-amount" value={text} aria-required aria-invalid={Boolean(fieldError)} onChange={setText} />
           {fieldError && <p className="text-sm text-destructive">{fieldError}</p>}
         </div>
         <DialogFooter>
@@ -674,7 +693,10 @@ function CancelReturnDialog({
       decision: decision ? undefined : 'Chọn cách xử lý hàng',
     };
     setErrs(next);
-    if (next.reason || next.decision || !decision) return;
+    if (next.reason || next.decision || !decision) {
+      focusFirstInvalid();
+      return;
+    }
     onConfirm(r, decision);
   };
 
@@ -684,12 +706,13 @@ function CancelReturnDialog({
         <DialogHeader>
           <DialogTitle>Huỷ phiếu {number}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">Hàng trên phiếu đang ở khu Hàng lỗi/chờ kiểm. Chọn cách xử lý số hàng này.</p>
+        <p className="text-sm text-muted-foreground">Hàng trên phiếu đang ở khu Hàng lỗi/chờ kiểm. Chọn cách xử lý số hàng này.<RequiredMark /></p>
         {error && <AlertMessage severity="error">{error}</AlertMessage>}
         <RadioGroup
           value={decision}
           onValueChange={(v) => setDecision(v as SupplierReturnCancelDecision)}
           className="grid gap-1"
+          required
           aria-invalid={Boolean(errs.decision)}
         >
           {(Object.keys(CANCEL_DECISION_LABELS) as SupplierReturnCancelDecision[]).map((d) => (
@@ -701,11 +724,12 @@ function CancelReturnDialog({
         </RadioGroup>
         {errs.decision && <p className="text-sm text-destructive">{errs.decision}</p>}
         <div className="grid gap-1.5">
-          <Label htmlFor="cancel-reason">Lý do</Label>
+          <Label htmlFor="cancel-reason" required>Lý do</Label>
           <Textarea
             id="cancel-reason"
             rows={2}
             value={reason}
+            aria-required
             aria-invalid={Boolean(errs.reason)}
             onChange={(e) => setReason(e.target.value)}
           />
