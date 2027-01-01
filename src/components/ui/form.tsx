@@ -21,8 +21,8 @@ import { HelpTip } from '@/components/common/HelpTip';
  * `submitCount` để không giật con trỏ khi người dùng đang gõ. Lỗi đặt sau đó (callback của `mutate`) hay nằm ngoài
  * react-hook-form thì nơi gọi tự gọi `focusFirstInvalid`.
  */
-export function useFocusInvalidOnSubmit<T extends FieldValues>(control: Control<T>) {
-  const { submitCount, errors } = useFormState({ control });
+export function useFocusInvalidOnSubmit<T extends FieldValues, C, O>(control: Control<T, C, O>) {
+  const { submitCount, errors } = useFormState<T, O>({ control: control as Control<T, unknown, O> });
   const seen = React.useRef(submitCount);
   React.useEffect(() => {
     if (submitCount === seen.current) return;

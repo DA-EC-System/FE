@@ -29,3 +29,12 @@ it('lỗi không có ô nhập: focus dòng báo lỗi; ưu tiên hơn thông b�
 it('chỉ có thông báo chung thì tới thông báo đó', () => {
   expect(run('<div id="f" data-form-error>Lỗi</div>')).toBe('f');
 });
+it('gửi từ hộp xác nhận đang đóng: chờ hộp gỡ hẳn rồi mới tới ô lỗi ở trang', () => {
+  const html = '<input id="a" aria-invalid="true"><div id="d" data-slot="alert-dialog-content" data-state="closed"><button id="ok"></button></div>';
+  expect(run(html)).not.toBe('a');
+  vi.advanceTimersByTime(200);
+  expect(document.activeElement?.id).not.toBe('a');
+  document.getElementById('d')!.remove();
+  vi.advanceTimersByTime(100);
+  expect(document.activeElement?.id).toBe('a');
+});
