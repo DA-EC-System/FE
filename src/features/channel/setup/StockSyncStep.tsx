@@ -129,9 +129,10 @@ function ReturnDaysField({ state }: { state: SetupDraftState }) {
   };
   return (
     <div className="grid max-w-sm gap-1.5">
-      <Label htmlFor="return-window-days">Hạn trả hàng (ngày)</Label>
+      <Label htmlFor="return-window-days" required>Hạn trả hàng (ngày)</Label>
       <Input
         id="return-window-days"
+        aria-required
         type="number"
         inputMode="numeric"
         min={1}

@@ -185,7 +185,11 @@ export function ProductImagesField({
           JPG hoặc PNG, tối thiểu 330×330 px, tối đa {MAX_IMAGES} ảnh. Ảnh trên 1 MB tự nén. Ảnh đầu là ảnh bìa.
         </p>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p data-field-error className="text-sm text-destructive outline-none">
+          {error}
+        </p>
+      )}
       {problems.length > 0 && (
         <AlertMessage severity="warning" onClose={() => setProblems([])}>
           {problems.map((m) => (
