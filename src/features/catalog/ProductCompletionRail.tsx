@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { focusField } from './focusField';
 import type { MissingItem } from './completion';
 import type { ShopReadiness } from '@/types/blocker';
-import { shopMissing, shopState, shopTitle } from '@/features/channel/readiness';
+import { allListed, shopMissing, shopState, shopTitle } from '@/features/channel/readiness';
 
 interface ProductCompletionRailProps {
   items: MissingItem[];
@@ -45,8 +45,12 @@ export function ProductCompletionRail({
   const noShopReady = Boolean(shops?.length) && !readyShops.length && shops!.some((s) => shopState(s) === 'blocked');
   // Có readiness thì tiêu đề theo readiness, cùng nguồn với nút Đăng (`readinessBlocker`); chưa có thì theo mục còn thiếu
   const byShops = !isNew && Boolean(shops?.length);
+  // Mọi SKU đã ở trên mọi gian hàng: hết việc đăng. Mục thiếu lúc này chỉ là thông tin nên bổ sung trong Commerio
+  const listed = byShops && allListed(shops);
   const warn = byShops ? noShopReady : items.length > 0;
-  const title = byShops
+  const title = listed
+    ? 'Đã đăng đủ'
+    : byShops
     ? noShopReady
       ? 'Chưa đăng được gian hàng nào'
       : 'Sẵn sàng'
@@ -57,7 +61,9 @@ export function ProductCompletionRail({
         : 'Sẵn sàng';
   const doneText = isNew
     ? 'Tạo xong, các biến thể còn cần giá, cân nặng, kích thước gói sẽ hiện ở đây.'
-    : readyShops.length
+    : listed
+      ? 'Mọi SKU đang có trên sàn.'
+      : readyShops.length
       ? `Đủ thông tin để đăng lên ${readyShops.map(shopTitle).join(', ')}.`
       : noShopReady
         ? 'Phần chung đã đủ. Bổ sung theo từng gian hàng bên dưới.'
@@ -71,17 +77,23 @@ export function ProductCompletionRail({
   );
 
   return (
-    <aside aria-label="Độ hoàn thiện" className="grid gap-3 lg:sticky lg:top-4 lg:self-start">
+    <aside
+      aria-label="Độ hoàn thiện"
+      // Màn rộng: dính ngay dưới thanh đầu trang (cao 3.5rem), dài quá thì danh sách tự cuộn để hai nút luôn thấy. Màn hẹp:
+      // `contents` để hàng nút dính đáy theo cả trang
+      className="contents lg:sticky lg:top-[4.5rem] lg:flex lg:max-h-[calc(100dvh-5.5rem)] lg:flex-col lg:gap-3 lg:self-start"
+    >
       <section
         aria-labelledby="completion-title"
         className={cn(
-          'grid gap-2 rounded-lg border p-3',
+          'grid gap-2 rounded-lg border p-3 lg:min-h-0 lg:overflow-y-auto',
           warn ? 'border-warning-border bg-warning-soft' : 'border-success-border bg-success-soft',
         )}
       >
         <h2 id="completion-title" className="text-sm font-semibold">
           {title}
         </h2>
+        {listed && items.length > 0 && <p className="text-sm text-muted-foreground">{doneText} Nên bổ sung thêm trong Commerio:</p>}
         {items.length > 0 ? (
           <ol className="grid gap-0.5 text-sm">
             {items.map((item) => (
@@ -101,7 +113,7 @@ export function ProductCompletionRail({
           <p className="text-sm text-muted-foreground">{doneText}</p>
         )}
         {items.length > 0 && !byShops && <p className="text-xs text-muted-foreground">Còn thiếu vẫn lưu được; chỉ chưa đăng được.</p>}
-        {items.length > 0 && byShops && <p className="text-xs text-muted-foreground">Còn thiếu vẫn lưu được. Gian hàng nào đăng được ghi ở dưới.</p>}
+        {items.length > 0 && byShops && !listed && <p className="text-xs text-muted-foreground">Còn thiếu vẫn lưu được. Gian hàng nào đăng được ghi ở dưới.</p>}
         {!isNew && shops && shops.length > 0 && (
           <div className="grid gap-1 border-t pt-2">
             <h3 className="text-xs font-semibold text-muted-foreground">Theo gian hàng</h3>
@@ -138,6 +150,7 @@ export function ProductCompletionRail({
         )}
       </section>
 
+      <div className="sticky bottom-0 z-10 flex shrink-0 flex-wrap gap-2 border-t bg-background py-3 *:min-w-36 *:flex-1 lg:static lg:grid lg:gap-3 lg:border-0 lg:p-0" data-testid="product-actions">
       <Button type="submit" form="product-form" className="w-full" disabled={saveDisabled}>
         {saveLabel}
       </Button>
@@ -146,7 +159,13 @@ export function ProductCompletionRail({
           Lưu và sang sản phẩm kế
         </Button>
       )}
-      {publishBlocker ? (
+      {listed ? (
+        onOpenPlatform && (
+          <Button type="button" variant="outline" className="w-full" onClick={() => onOpenPlatform(shops![0]!.platform)}>
+            Xem trên sàn
+          </Button>
+        )
+      ) : publishBlocker ? (
         <BlockedReason reason={publishBlocker}>
           <span tabIndex={0} className="grid">
             {publish}
@@ -155,7 +174,8 @@ export function ProductCompletionRail({
       ) : (
         publish
       )}
-      {publishBlocker && <p className="text-xs text-muted-foreground">{publishBlocker}</p>}
+      {publishBlocker && !listed && <p className="text-xs text-muted-foreground max-lg:hidden">{publishBlocker}</p>}
+      </div>
     </aside>
   );
 }

@@ -82,7 +82,7 @@ export function PriceOverrideDialog({ row, saving, fieldError, error, onSave, on
         <DialogHeader>
           <DialogTitle>Ghi đè giá</DialogTitle>
           <DialogDescription>
-            Giá ghi đè chỉ áp cho {row?.listing?.sellerSku || row?.sku} ở gian hàng này, thay giá theo gian hàng và giá chuẩn.
+            Giá ghi đè chỉ áp cho {row?.listing?.sellerSku || row?.sku} ở gian hàng này, thay giá Commerio đang tính.
             Bấm Đồng bộ để đẩy giá mới lên sàn.
           </DialogDescription>
         </DialogHeader>
@@ -94,7 +94,7 @@ export function PriceOverrideDialog({ row, saving, fieldError, error, onSave, on
             {overridden
               ? fallback !== null
                 ? `. Bỏ ghi đè thì về ${priceText(fallback)} theo gian hàng.`
-                : '. Bỏ ghi đè thì về giá chuẩn của SKU.'
+                : '. Bỏ ghi đè thì về giá đang bán đã lưu của SKU.'
               : '.'}
           </p>
         )}

@@ -191,7 +191,7 @@ export const GUIDES = {
     title: 'Sản phẩm',
     intro: [
       'Mỗi sản phẩm có một hoặc nhiều biến thể, mỗi biến thể là một SKU.',
-      'Tồn và giá chuẩn nằm ở biến thể, không ở sản phẩm.',
+      'Tồn và giá muốn thực nhận nằm ở biến thể, không ở sản phẩm.',
       'Bấm vào một dòng để xem hoặc sửa sản phẩm.',
     ],
     primaryAction: { label: 'Thêm sản phẩm', target: 'products-add' },

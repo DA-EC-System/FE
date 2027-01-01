@@ -175,7 +175,7 @@ export interface ProductVariant {
   readiness: VariantReadiness;
   /** Phần còn thiếu khi Chờ hoàn thiện (§17.1) */
   missing: VariantMissing[];
-  /** Giá chuẩn là cột của SKU (D9); null là chưa đặt */
+  /** Giá bán đang lưu của SKU ghép từ sàn. Không còn ô nhập (Thành chốt 02/01/2027): người dùng chỉ đặt giá muốn thực nhận */
   standardPrice: number | null;
   /** Giá muốn bán, số muốn thực nhận (D7); thiếu thì SKU Chờ hoàn thiện vì giá */
   targetNetPrice: number | null;
@@ -354,7 +354,7 @@ export interface UploadTicket {
 // ---------- Sửa hàng loạt SKU (FE#155, BE#242; hợp đồng đề xuất cho Documents/21 §17) ----------
 
 /** Các ô sửa được trong bảng sửa hàng loạt */
-export type BulkField = 'standardPrice' | 'targetNetPrice' | 'minQty' | 'weightG' | 'lengthMm' | 'widthMm' | 'heightMm';
+export type BulkField = 'targetNetPrice' | 'minQty' | 'weightG' | 'lengthMm' | 'widthMm' | 'heightMm';
 
 /** BE tính gợi ý, không tự ghi. `basis` nói vì sao ra số này để người dùng kiểm */
 export interface BulkSuggestion {

@@ -57,6 +57,7 @@ import { cn } from '@/lib/utils';
 import { ROUTES } from '@/router/routes';
 import { PERMISSIONS } from '@/utils/permissions';
 import { formatDateTime } from '@/utils/format';
+import { isMeasureField, measureText, measureWarning, packageText, showMeasure } from '@/utils/measure';
 import { priceText } from '@/utils/price';
 import { mainLabel, variantMachine } from '@/lib/machines/product';
 import { MISSING_LABELS, type BulkField, type ProductDetail, type ProductVariant, type VariantPresence } from '@/types/catalog';
@@ -142,16 +143,6 @@ const missingText = (v: ProductVariant) => v.missing.map((k) => MISSING_LABELS[k
 
 /** BE luôn trả độ hoàn thiện và hiện diện (§17.1); thiếu thì không đoán */
 const NOT_COMPUTED = <span className="text-muted-foreground">Chưa có dữ liệu</span>;
-
-/** "200 g · 300×250×20 mm"; thiếu thì gạch ngang */
-function specText(v: ProductVariant) {
-  const weight = v.weightG === null ? null : `${v.weightG.toLocaleString('vi-VN')} g`;
-  const dims =
-    v.lengthMm === null || v.widthMm === null || v.heightMm === null
-      ? null
-      : `${v.lengthMm}×${v.widthMm}×${v.heightMm} mm`;
-  return [weight, dims].filter(Boolean).join(' · ') || '—';
-}
 
 const FACT_LABELS: Record<ProductFactField, string> = { originCountry: 'xuất xứ', brand: 'thương hiệu', description: 'mô tả' };
 
@@ -874,7 +865,7 @@ export function ProductFormPage() {
       ? product.variants.flatMap((v) => {
           if (v.businessStatus === 'archived') return [];
           const pick = siblingToCopy(v, product.variants);
-          return pick ? pick.fields.map((f) => ({ variantId: v.id, field: f, raw: String(pick.from[f]) })) : [];
+          return pick ? pick.fields.map((f) => ({ variantId: v.id, field: f, raw: measureText(f, pick.from[f]) })) : [];
         })
       : [];
   const fillFromSiblings = () => {
@@ -885,17 +876,22 @@ export function ProductFormPage() {
     header,
     numeric: true,
     testId,
-    className: field === 'standardPrice' || field === 'targetNetPrice' ? 'min-w-32' : 'min-w-20',
+    className: field === 'targetNetPrice' ? 'min-w-32' : 'min-w-20',
     render: (v) => (v[field] === null || v[field] === undefined ? <span className="text-muted-foreground">—</span> : show(v[field]!)),
     edit: {
-      money: field === 'standardPrice' || field === 'targetNetPrice',
-      raw: (v) => (v[field] === null || v[field] === undefined ? '' : String(v[field])),
+      money: field === 'targetNetPrice',
+      raw: (v) => measureText(field, v[field]),
+      extra: (v) => {
+        const warning = isMeasureField(field) ? measureWarning(field, v[field]) : null;
+        return warning && <p className="text-xs whitespace-normal text-warning-text">{warning}</p>;
+      },
       parse: (raw) => parseVariantField(field, raw),
       readOnly: (v) =>
         v.businessStatus === 'archived' ? 'SKU đã lưu trữ' : field === 'minQty' && !canReorder ? 'Cần quyền đặt ngưỡng tồn' : false,
     },
   });
   const qty = (n: number) => formatQty(n);
+  const side = (n: number) => showMeasure('lengthMm', n);
   const variantColumns: GridColumn<ProductVariant>[] = [
     {
       id: 'sku',
@@ -988,13 +984,12 @@ export function ProductFormPage() {
           },
         ]
       : []),
-    variantField('standardPrice', 'Giá chuẩn', 'variant-price', priceText),
     variantField('targetNetPrice', 'Giá muốn thực nhận', 'variant-target-price', priceText),
     variantField('minQty', 'Ngưỡng tồn', 'variant-min-qty', qty),
-    variantField('weightG', 'Khối lượng (g)', 'variant-weight', qty),
-    variantField('lengthMm', 'Dài (mm)', 'variant-length', qty),
-    variantField('widthMm', 'Rộng (mm)', 'variant-width', qty),
-    variantField('heightMm', 'Cao (mm)', 'variant-height', qty),
+    variantField('weightG', 'Cân nặng cả gói (g)', 'variant-weight', qty),
+    variantField('lengthMm', 'Dài gói (cm)', 'variant-length', side),
+    variantField('widthMm', 'Rộng gói (cm)', 'variant-width', side),
+    variantField('heightMm', 'Cao gói (cm)', 'variant-height', side),
     {
       id: 'readiness',
       header: 'Thông tin',
@@ -1012,7 +1007,11 @@ export function ProductFormPage() {
             </Badge>
           )}
           {v.readiness === 'incomplete' && v.businessStatus !== 'archived' && (
-            <div className="mt-0.5 text-xs whitespace-normal text-muted-foreground">Thiếu {missingText(v)}</div>
+            // Một dòng: liệt kê hết thì dòng cao gấp ba, bốn lần; đủ danh sách ở khung bên phải và khi rê chuột
+            <div className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground" title={`Thiếu: ${missingText(v)}`}>
+              Thiếu {MISSING_LABELS[v.missing[0]!]?.toLowerCase()}
+              {v.missing.length > 1 && ` và ${v.missing.length - 1} mục`}
+            </div>
           )}
         </>
       ),
@@ -1050,17 +1049,12 @@ export function ProductFormPage() {
             ) : undefined
           }
           action={
-            readOnly && !deletable ? null : (
+            !deletable ? null : (
               <div className="flex flex-wrap gap-2">
                 {deletable && (
                   <Button type="button" variant="outline" onClick={() => setDeleteOpen(true)}>
                     <Trash2 />
                     Xoá hẳn
-                  </Button>
-                )}
-                {!readOnly && (
-                  <Button type="submit" form="product-form" className="lg:hidden" disabled={saveDisabled}>
-                    {saveLabel}
                   </Button>
                 )}
               </div>
@@ -1151,7 +1145,7 @@ export function ProductFormPage() {
             </div>
           )}
           <TabsContent value="commerio" forceMount className="data-[state=inactive]:hidden">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="min-w-0">
         <form id="product-form" onSubmit={onSubmit} noValidate>
         <div className="grid gap-4">
@@ -1525,7 +1519,7 @@ export function ProductFormPage() {
           variant={product.variants.find((v) => v.id === skuVariantId) ?? null}
           rows={listingRows.filter((r) => r.variantId === skuVariantId)}
           tab={skuTab}
-          specText={(v) => specText(v)}
+          specText={packageText}
           canStock={canStock}
           canShop={canShop}
           canCost={canCost}

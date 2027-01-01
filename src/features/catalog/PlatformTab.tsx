@@ -49,7 +49,6 @@ import type {
   ProductSpec,
   ProductSpecResult,
   RemoteProductFacts,
-  RemoteVariantFacts,
   ResolvedAttribute,
   Shop,
   SpecMissing,
@@ -57,6 +56,7 @@ import type {
 } from '@/types/shop';
 import { CategoryPath } from './CategoryPath';
 import { CategoryPickerDialog } from './CategoryPickerDialog';
+import { packageText } from '@/utils/measure';
 import { focusField } from './focusField';
 import { useProductFix } from './productFix';
 import { ReadinessNote } from './ReadinessNote';
@@ -1166,11 +1166,6 @@ function ShippingTable({
   const reload = useInvalidateCatalog();
   const shopLabel = useShopLabel();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const shippingText = (f: Pick<RemoteVariantFacts, 'weightG' | 'lengthMm' | 'widthMm' | 'heightMm'>) =>
-    `${f.weightG === null ? '— g' : `${f.weightG.toLocaleString('vi-VN')} g`} · ${
-      f.lengthMm === null || f.widthMm === null || f.heightMm === null ? '— mm' : `${f.lengthMm}×${f.widthMm}×${f.heightMm} mm`
-    }`;
-
   /** Ghi số sàn vào SKU khi người dùng bấm; gửi kèm version của SKU, lệch thì tải lại và báo như bảng biến thể */
   const use = async (variantId: string, version: number, patch: Omit<VariantUpdateInput, 'version'>) => {
     setBusyId(variantId);
@@ -1207,7 +1202,7 @@ function ShippingTable({
             <li key={v.id} className="grid gap-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                 <span className="font-mono text-xs">{v.sku}</span>
-                <span className="tabular-nums">{shippingText(v)}</span>
+                <span className="tabular-nums">{packageText(v)}</span>
                 {lacking.has(v.id) && <Badge variant="warning">Thiếu</Badge>}
               </div>
               {remote && rv && patch && (
@@ -1215,7 +1210,7 @@ function ShippingTable({
                   platformName={platformName}
                   shopName={shopLabel(remote.shopId, remote.shopName)}
                   readAt={remote.readAt}
-                  value={shippingText(rv)}
+                  value={packageText(rv)}
                   onUse={canEdit ? () => use(v.id, v.version, patch) : null}
                   busy={busyId === v.id}
                 />

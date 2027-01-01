@@ -88,11 +88,10 @@ interface VariantRow {
 /** Cột số của bảng Biến thể (FE#476: mỗi ô một số nên Dài, Rộng, Cao tách cột) */
 const FACT_COLUMNS: { key: VariantFactKey; header: string }[] = [
   { key: 'targetNetPrice', header: 'Giá muốn thực nhận (đ)' },
-  { key: 'standardPrice', header: 'Giá chuẩn (đ)' },
-  { key: 'weightG', header: 'Cân nặng (g)' },
-  { key: 'lengthMm', header: 'Dài (mm)' },
-  { key: 'widthMm', header: 'Rộng (mm)' },
-  { key: 'heightMm', header: 'Cao (mm)' },
+  { key: 'weightG', header: 'Cân nặng cả gói (g)' },
+  { key: 'lengthMm', header: 'Dài gói (cm)' },
+  { key: 'widthMm', header: 'Rộng gói (cm)' },
+  { key: 'heightMm', header: 'Cao gói (cm)' },
   { key: 'minQty', header: 'Ngưỡng tồn' },
 ];
 
@@ -318,7 +317,7 @@ export function ProductDraftPage() {
         header,
         label: FACT_LABELS[key],
         numeric: true,
-        className: key === 'targetNetPrice' || key === 'standardPrice' ? 'min-w-32' : 'min-w-24',
+        className: key === 'targetNetPrice' ? 'min-w-32' : 'min-w-24',
         render: (r) => {
           const v = factsOf(r)[key].trim();
           if (v) return showFact(v);
@@ -333,7 +332,7 @@ export function ProductDraftPage() {
           );
         },
         edit: {
-          money: key === 'targetNetPrice' || key === 'standardPrice',
+          money: key === 'targetNetPrice',
           raw: (r) => factsOf(r)[key],
           parse: (raw) => parseFact(key, raw),
           readOnly: (r) => rowReadOnly(r) || (key === 'minQty' && !canMinQty ? 'Cần quyền chỉnh ngưỡng tồn' : false),

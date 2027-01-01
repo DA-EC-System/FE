@@ -19,7 +19,7 @@ describe('parseFacts (21 §16.3, luật số như §17.2, §17.5)', () => {
   it('ô trống là null, bỏ dấu ngăn nghìn', () => {
     const { value, errors } = parseFacts({ ...EMPTY_FACTS, targetNetPrice: '149.000', weightG: '250' }, { withMinQty: true });
     expect(errors).toEqual({});
-    expect(value).toMatchObject({ targetNetPrice: 149000, weightG: 250, standardPrice: null, minQty: null });
+    expect(value).toMatchObject({ targetNetPrice: 149000, weightG: 250, minQty: null });
   });
 
   it('số sai báo theo ô; cân nặng, kích thước phải > 0; giá được 0', () => {
@@ -29,34 +29,34 @@ describe('parseFacts (21 §16.3, luật số như §17.2, §17.5)', () => {
     );
     expect(errors).toEqual({
       weightG: 'Nhập số nguyên lớn hơn 0',
-      lengthMm: 'Nhập số mm nguyên, vd 300',
-      heightMm: 'Nhập số mm nguyên, vd 300',
+      lengthMm: 'Nhập số cm, vd 30 hoặc 12,5',
+      heightMm: 'Nhập số cm, vd 30 hoặc 12,5',
       minQty: 'Ngưỡng tồn là số nguyên ≥ 0',
     });
   });
 
-  it('cân nặng tối đa 50.000 g, mỗi cạnh tối đa 2.000 mm như SKU (commerio-backend#434)', () => {
-    const max = parseFacts({ ...EMPTY_FACTS, weightG: '50000', lengthMm: '2000', widthMm: '2000', heightMm: '2000' }, { withMinQty: true });
+  it('cân nặng tối đa 50.000 g, mỗi cạnh tối đa 200 cm như SKU (commerio-backend#434)', () => {
+    const max = parseFacts({ ...EMPTY_FACTS, weightG: '50000', lengthMm: '200', widthMm: '200', heightMm: '200' }, { withMinQty: true });
     expect(max.errors).toEqual({});
     expect(max.value).toMatchObject({ weightG: 50000, lengthMm: 2000, widthMm: 2000, heightMm: 2000 });
-    const over = parseFacts({ ...EMPTY_FACTS, weightG: '50001', lengthMm: '2001', widthMm: '2001', heightMm: '2001' }, { withMinQty: true });
+    const over = parseFacts({ ...EMPTY_FACTS, weightG: '50001', lengthMm: '200,1', widthMm: '200,1', heightMm: '200,1' }, { withMinQty: true });
     expect(over.errors).toEqual({
       weightG: 'Cân nặng tối đa 50 kg',
-      lengthMm: 'Chiều dài tối đa 2.000 mm',
-      widthMm: 'Chiều rộng tối đa 2.000 mm',
-      heightMm: 'Chiều cao tối đa 2.000 mm',
+      lengthMm: 'Chiều dài tối đa 200 cm',
+      widthMm: 'Chiều rộng tối đa 200 cm',
+      heightMm: 'Chiều cao tối đa 200 cm',
     });
   });
 
   it('cân nặng, kích thước không ghép số qua dấu phẩy, chấm, khoảng trắng: "0,25" không thành 25 g', () => {
     const { value, errors } = parseFacts(
-      { ...EMPTY_FACTS, weightG: '0,25', lengthMm: '1.000', widthMm: '30 0', heightMm: ' 300 ' },
+      { ...EMPTY_FACTS, weightG: '0,25', lengthMm: '1.000', widthMm: '30 0', heightMm: ' 30 ' },
       { withMinQty: true },
     );
     expect(errors).toEqual({
       weightG: 'Nhập số gam nguyên, vd 250',
-      lengthMm: 'Nhập số mm nguyên, vd 300',
-      widthMm: 'Nhập số mm nguyên, vd 300',
+      lengthMm: 'Nhập số cm, vd 30 hoặc 12,5',
+      widthMm: 'Nhập số cm, vd 30 hoặc 12,5',
     });
     expect(value).toMatchObject({ heightMm: 300 });
   });
@@ -70,7 +70,7 @@ describe('parseFacts (21 §16.3, luật số như §17.2, §17.5)', () => {
   it('factsDraft đổi null thành ô trống', () => {
     expect(
       factsDraft({ standardPrice: null, targetNetPrice: 1000, weightG: null, lengthMm: 1, widthMm: null, heightMm: null, minQty: 0 }),
-    ).toMatchObject({ targetNetPrice: '1000', standardPrice: '', minQty: '0' });
+    ).toMatchObject({ targetNetPrice: '1000', lengthMm: '0,1', minQty: '0' });
   });
 });
 
@@ -157,6 +157,6 @@ describe('parseFact (một ô của bảng Biến thể, FE#476)', () => {
     expect(parseFact('weightG', '0')).toEqual({ ok: false, error: 'Nhập số nguyên lớn hơn 0' });
     expect(parseFact('weightG', '0,25')).toEqual({ ok: false, error: 'Nhập số gam nguyên, vd 250' });
     expect(parseFact('weightG', '50001')).toEqual({ ok: false, error: 'Cân nặng tối đa 50 kg' });
-    expect(parseFact('lengthMm', '1,5a')).toEqual({ ok: false, error: 'Nhập số mm nguyên, vd 300' });
+    expect(parseFact('lengthMm', '1,5a')).toEqual({ ok: false, error: 'Nhập số cm, vd 30 hoặc 12,5' });
   });
 });

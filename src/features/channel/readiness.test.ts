@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Blocker, ShopReadiness } from '@/types/blocker';
-import { platformMissing, platformShop, readinessBlocker, shopMissing, shopState } from './readiness';
+import { allListed, platformMissing, platformShop, readinessBlocker, shopMissing, shopState } from './readiness';
 
 const blocker = (code: string): Blocker => ({ code, label: code, scope: 'common', target: { kind: 'category' }, variantIds: [] });
 const shop = (patch: Partial<ShopReadiness>): ShopReadiness => ({
@@ -23,6 +23,14 @@ describe('readiness theo gian hàng (FE#458)', () => {
     expect(shopState(ready)).toBe('ready');
     expect(shopState(shop({ counts: { ready: 0, blocked: 0, listed: 3 }, blockers: [] }))).toBe('listed');
     expect(shopMissing(shop({ counts: { ready: 0, blocked: 0, listed: 3 } }))).toBe(0);
+  });
+
+  it('đã đăng đủ khác với đăng được: còn gian hàng chưa đủ thì chưa tính', () => {
+    const full = shop({ counts: { ready: 0, blocked: 0, listed: 4 }, blockers: [] });
+    expect(allListed([full])).toBe(true);
+    expect(allListed([full, ready])).toBe(false);
+    expect(allListed([])).toBe(false);
+    expect(allListed(undefined)).toBe(false);
   });
 
   it('số của sàn: gian hàng ít mục nhất', () => {

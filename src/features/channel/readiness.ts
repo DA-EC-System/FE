@@ -10,6 +10,10 @@ export function shopState(s: ShopReadiness): ShopState {
   return 'blocked';
 }
 
+/** Mọi gian hàng đã có đủ SKU đang bán: không còn gì để đăng, khác với "đăng được" */
+export const allListed = (items: readonly ShopReadiness[] | undefined): boolean =>
+  Boolean(items?.length) && items!.every((s) => shopState(s) === 'listed');
+
 /** Số mục còn thiếu của một gian hàng: mỗi phần tử `blockers` một mục (21 §18.10), đăng được thì 0 */
 export const shopMissing = (s: ShopReadiness) => (shopState(s) === 'blocked' ? s.blockers.length : 0);
 
@@ -35,7 +39,7 @@ export const shopTitle = (s: Pick<ShopReadiness, 'shopName' | 'platform'>) => `$
 
 /**
  * Lý do khoá "Đăng sản phẩm" theo readiness: null khi có gian hàng đăng được, hoặc chưa có gian hàng nào (trang đăng tự
- * hướng dẫn kết nối), hoặc mọi gian hàng đã đăng đủ.
+ * hướng dẫn kết nối), hoặc mọi gian hàng đã đăng đủ (lúc đó nơi gọi xét `allListed` để ẩn nút Đăng).
  */
 export function readinessBlocker(items: readonly ShopReadiness[] | undefined): string | null {
   if (!items?.length) return null;

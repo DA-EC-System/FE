@@ -40,7 +40,7 @@ export interface VariantDraft {
 /** Khoá ảnh của một giá trị trục */
 export const imageKey = (value: string) => fold(value);
 
-export const FACT_KEYS = ['standardPrice', 'targetNetPrice', 'weightG', 'lengthMm', 'widthMm', 'heightMm'] as const;
+export const FACT_KEYS = ['targetNetPrice', 'weightG', 'lengthMm', 'widthMm', 'heightMm'] as const;
 export type FactKey = (typeof FACT_KEYS)[number];
 export type FactsDraft = Partial<Record<FactKey, string>>;
 
