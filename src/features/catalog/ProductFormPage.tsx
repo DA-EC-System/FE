@@ -60,12 +60,12 @@ import { formatDateTime } from '@/utils/format';
 import { isMeasureField, measureText, measureWarning, packageText, showMeasure } from '@/utils/measure';
 import { priceText } from '@/utils/price';
 import { mainLabel, variantMachine } from '@/lib/machines/product';
-import { MISSING_LABELS, type BulkField, BulkSaveResult, type ProductDetail, type ProductVariant, type VariantPresence } from '@/types/catalog';
+import { MISSING_LABELS, type BulkField, type BulkSaveResult, type ProductDetail, type ProductVariant, type VariantPresence } from '@/types/catalog';
 import { EditableGrid, type EditableGridApi, type GridColumn, type RowChange, type RowSaveResult, type SaveResult } from '@/components/common/EditableGrid';
 import { ProductImagesField, type ImageItem } from './ProductImagesField';
 import { VariationEditor } from './VariationEditor';
 import { GroupCombobox } from './GroupCombobox';
-import { axisServerErrors, draftBody, draftError, emptyDraft, type VariantDraft } from './variantDraft';
+import { axisServerErrors, draftBody, draftError, emptyDraft, withTemplateAxes, type VariantDraft } from './variantDraft';
 import { AddVariantDialog } from './AddVariantDialog';
 import { REORDER_UNKNOWN, bulkRowError, bulkSaveRow, firstMissingField, isBulkField, parseVariantField, type SkuVersions } from './variantCells';
 import { siblingToCopy } from './siblingCopy';
@@ -386,18 +386,10 @@ export function ProductFormPage() {
     });
   };
 
-  // Form tạo: chọn nhóm thì chọn sẵn trục chuẩn của mẫu, khi người dùng chưa gõ giá trị trục nào
+  // Form tạo: chọn nhóm thì chọn sẵn trục chuẩn của mẫu, khi người dùng chưa tự thêm hay gõ gì
   useEffect(() => {
     if (!isNew || !template) return;
-    setDraft((prev) =>
-      prev.axes.some((a) => a.values.length)
-        ? prev
-        : {
-            ...prev,
-            excluded: [],
-            axes: template.axes.map((a) => ({ key: `tpl-${a.attributeId}`, attributeId: a.attributeId, name: a.name, values: [] })),
-          },
-    );
+    setDraft((prev) => withTemplateAxes(prev, template.axes));
   }, [isNew, template]);
 
   // Nạp form một lần cho mỗi sản phẩm; refetch sau khi thêm biến thể không đè lên chỗ đang sửa

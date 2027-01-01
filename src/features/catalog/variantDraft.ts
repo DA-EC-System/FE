@@ -86,6 +86,16 @@ export function setFactTexts(draft: VariantDraft, key: FactKey, texts: Record<st
   return { ...draft, facts };
 }
 
+/**
+ * Chọn sẵn thuộc tính biến thể theo mẫu của danh mục. Mẫu tải xong sau khi người dùng đã tự thêm nhóm hoặc đã gõ giá trị
+ * thì giữ nguyên bản đang soạn; chỉ thay các nhóm do mẫu trước đặt mà chưa ai đụng tới
+ */
+export function withTemplateAxes(draft: VariantDraft, axes: readonly { attributeId: string; name: string }[]): VariantDraft {
+  const untouched = (a: AxisDraft) => a.key === `tpl-${a.attributeId}` && !a.values.length;
+  if (!draft.axes.every(untouched)) return draft;
+  return { ...draft, excluded: [], axes: axes.map((a) => ({ key: `tpl-${a.attributeId}`, attributeId: a.attributeId, name: a.name, values: [] })) };
+}
+
 export const emptyDraft: VariantDraft = { axes: [], excluded: [] };
 
 const fold = (s: string) => s.trim().toLocaleLowerCase('vi');
