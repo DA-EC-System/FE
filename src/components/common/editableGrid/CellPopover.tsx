@@ -32,7 +32,15 @@ export function CellPopover({ anchor, over, className, children }: { anchor: () 
   });
   return createPortal(
     // Hộp thoại modal của Radix tắt con trỏ ở phần ngoài nó: bật lại cho hộp này
-    <div ref={ref} className={cn('pointer-events-auto fixed z-[60]', className)} onPointerDown={(e) => e.stopPropagation()}>
+    <div
+      ref={ref}
+      className={cn('pointer-events-auto fixed z-[60]', className)}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => {
+        // Bấm nút trong hộp không lấy focus khỏi ô: mất focus thì hộp đóng trước khi nút nhận click
+        if (!(e.target as HTMLElement).closest('input, textarea')) e.preventDefault();
+      }}
+    >
       {children}
     </div>,
     document.body,

@@ -529,6 +529,50 @@ describe('EditableGrid: lưu nhiều dòng một lượt (saveRows)', () => {
   });
 });
 
+describe('EditableGrid: ô tự tính (edit.copy)', () => {
+  /** Cột Đạt tự tính = qty khi chưa gõ tay */
+  function Auto({ initial }: { initial: { id: string; qty: string; ok: string }[] }) {
+    const [rows, setRows] = useState(initial);
+    return (
+      <EditableGrid
+        gridId="auto"
+        mode="form"
+        aria-label="Bảng thử"
+        columns={[{ id: 'ok', header: 'Đạt', render: (r) => r.ok || r.qty, edit: { raw: (r) => r.ok || r.qty, copy: (r) => r.ok, parse: (raw) => ({ ok: true, value: raw }) } }]}
+        rows={rows}
+        getRowId={(r) => r.id}
+        rowLabel={(r) => r.id}
+        getVersion={() => 0}
+        canEdit
+        save={async (r, _c, v) => {
+          setRows((all) => all.map((x) => (x.id === r.id ? { ...x, ok: v === x.qty ? '' : String(v ?? '') } : x)));
+          return { ok: true, version: 0 };
+        }}
+      />
+    );
+  }
+
+  it('chép ô tự tính: dòng nhận tự tính theo số của nó; Ctrl+Z trả số gõ tay', async () => {
+    const user = userEvent.setup();
+    render(<Auto initial={[{ id: '1', qty: '10', ok: '' }, { id: '2', qty: '20', ok: '15' }]} />);
+    act(() => cell('2', 'ok').focus());
+    await user.keyboard('{Control>}d{/Control}');
+    await waitFor(() => expect(cell('2', 'ok').textContent).toBe('20'));
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(cell('2', 'ok').textContent).toBe('15'));
+  });
+
+  it('gõ đúng số tự tính rồi Ctrl+Z: trả số gõ tay trước đó', async () => {
+    const user = userEvent.setup();
+    render(<Auto initial={[{ id: '2', qty: '20', ok: '15' }]} />);
+    act(() => cell('2', 'ok').focus());
+    await user.keyboard('20{Enter}');
+    await waitFor(() => expect(cell('2', 'ok').textContent).toBe('20'));
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(cell('2', 'ok').textContent).toBe('15'));
+  });
+});
+
 describe('EditableGrid: mode="form"', () => {
   const textColumns: GridColumn<Record<string, string>>[] = [
     { id: 'sku', header: 'SKU', render: (r) => r.sku },

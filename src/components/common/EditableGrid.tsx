@@ -366,9 +366,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     if (!row || !col.edit) return true;
     const parsed = col.edit.parse(raw);
     if (!parsed.ok) return parsed.error;
-    const before = col.edit.raw(row);
-    const old = col.edit.parse(before);
-    if (old.ok && sameValue(old.value, parsed.value)) dispatch({ type: 'clear', rowId, columnId: col.id });
+    const before = storedText(col, row);
+    if (holds(col, row, parsed.value)) dispatch({ type: 'clear', rowId, columnId: col.id });
     else pushUndo(runSave(rowId, col, parsed.value, raw).then((ok) => (ok ? [{ rowId, columnId: col.id, before, after: parsed.value }] : [])));
     return true;
   };
@@ -447,10 +446,9 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
         dispatch({ type: 'error', rowId, columnId: col.id, message: parsed.error, draft: w.raw });
         continue;
       }
-      const before = col.edit.raw(row);
-      const old = col.edit.parse(before);
+      const before = storedText(col, row);
       // Ô đang có lượt chờ thì số trong bảng chưa phải số cuối, vẫn gửi
-      if (!queue.pending(rowId) && old.ok && sameValue(old.value, parsed.value)) {
+      if (!queue.pending(rowId) && holds(col, row, parsed.value)) {
         dispatch({ type: 'clear', rowId, columnId: col.id });
         continue;
       }
@@ -482,9 +480,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     for (const cell of cells) {
       const row = findRow(cell.rowId);
       const col = latest.current.columns.find((c) => c.id === cell.columnId);
-      const now = row && col?.edit?.parse(col.edit.raw(row));
       const old = col?.edit?.parse(cell.before);
-      if (!row || !col?.edit || readOnlyReason(row, col) || !now?.ok || !sameValue(now.value, cell.after)) continue;
+      if (!row || !col?.edit || readOnlyReason(row, col) || !holds(col, row, cell.after)) continue;
       if (!old?.ok && cell.before.trim()) continue;
       back.push({ rowId: cell.rowId, columnId: cell.columnId, value: old?.ok ? old.value : null, draft: cell.before, before: '' });
     }
@@ -819,6 +816,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     const row = p && rows[p.row];
     const col = p && columns[p.col];
     if (!p || !row || !col) return null;
+    // Hộp sửa nhiều dòng đã đè lên chỗ này
+    if (editing && col.edit?.multiline && p === pos) return null;
     const error = errorAt(p);
     const full = error || editing ? null : clipped(p);
     const touch = !editing && p === pos && isEditable(row, col) && window.matchMedia?.('(pointer: coarse)').matches;
@@ -826,7 +825,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     return (
       <CellPopover
         anchor={() => cellEl(p)}
-        className={cn('grid max-w-72 gap-2 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md', error && 'border-destructive')}
+        className={cn('grid w-max max-w-72 gap-2 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md', error && 'border-destructive')}
       >
         {/* Ô đã nối câu lỗi qua aria-describedby */}
         {error && (
@@ -856,7 +855,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
 
   return (
     <div onKeyDown={onWrapperKeyDown}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2" data-testid="grid-toolbar">
+      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2', form && !canEdit && !actions && 'hidden')} data-testid="grid-toolbar">
         {canEdit && form && rowCount > 0 && (
           <span className="text-xs text-muted-foreground">
             Kéo ô vuông ở góc ô để chép xuống các dòng dưới. Gõ để thay, bấm đúp hoặc F2 để sửa.
@@ -1031,6 +1030,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                               typed={ed.typed}
                               numeric={col.numeric}
                               money={col.edit.money}
+                              compact={form}
                               error={ed.error}
                               errId={errId}
                               onChange={(value) => setEditing({ ...ed, value, error: undefined })}
@@ -1118,6 +1118,16 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
 
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Chữ ô đang giữ: ô tự tính giữ '' (`edit.copy`), dù `raw` là số đang hiện */
+const storedText = <T,>(col: GridColumn<T>, row: T) => col.edit?.copy?.(row) ?? col.edit?.raw(row) ?? '';
+
+/** Ô đang giữ hoặc đang hiện đúng giá trị này. So cả hai vì gõ đúng số tự tính thì ô trở về tự tính */
+const holds = <T,>(col: GridColumn<T>, row: T, value: unknown) =>
+  [storedText(col, row), col.edit?.raw(row) ?? ''].some((text) => {
+    const parsed = col.edit?.parse(text);
+    return parsed?.ok === true && sameValue(parsed.value, value);
+  });
+
 /** Chữ đặt sẵn trong ô sửa: ô tiền thì có ngăn nghìn */
 const editText = <T,>(col: GridColumn<T>, row: T) => {
   const raw = col.edit?.raw(row) ?? '';
@@ -1135,6 +1145,7 @@ function CellEditor({
   typed,
   numeric,
   money,
+  compact,
   error,
   errId,
   onChange,
@@ -1146,6 +1157,8 @@ function CellEditor({
   typed: boolean;
   numeric?: boolean;
   money?: boolean;
+  /** Ô sửa vừa đúng cột, không đẩy cột rộng ra */
+  compact?: boolean;
   error?: string;
   errId: string;
   onChange: (value: string) => void;
@@ -1182,7 +1195,8 @@ function CellEditor({
         inputMode={numeric ? 'numeric' : undefined}
         autoComplete="off"
         className={cn(
-          'h-7 w-full min-w-20 rounded-sm border border-primary bg-background px-1.5 text-sm outline-none',
+          'h-7 w-full rounded-sm border border-primary bg-background text-sm outline-none',
+          compact ? 'min-w-0 px-1' : 'min-w-20 px-1.5',
           numeric && 'text-end tabular-nums',
           error && 'border-destructive',
         )}
