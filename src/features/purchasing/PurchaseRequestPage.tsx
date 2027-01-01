@@ -514,7 +514,8 @@ export function PurchaseRequestPage() {
   /** Ô Số lượng, Giá nhập ghi vào form, không gọi API theo ô; Lưu nháp mới gửi cả đơn (FE#476) */
   const saveLine = async (row: LineRow, columnId: string, value: unknown): Promise<SaveResult<number>> => {
     const key = columnId as 'quantity' | 'unitCost';
-    const text = key === 'quantity' ? String(value) : formatMoneyInput(value as number);
+    // null: hoàn tác kéo chép về ô chưa điền
+    const text = value === null ? '' : key === 'quantity' ? String(value) : formatMoneyInput(value as number);
     setValue(`lines.${row.i}.${key}`, text, { shouldDirty: true, shouldValidate: isSubmitted });
     // Lỗi BE trên ô (vd quá số đã trả) không tự mất khi chưa bấm Lưu lần nào
     if (!isSubmitted) clearErrors(`lines.${row.i}.${key}`);

@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { Check, Loader2, Lock, LockOpen, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/api/client';
@@ -21,9 +22,12 @@ import { formatMoneyText } from '@/utils/price';
 import { EmptyState } from './EmptyState';
 import { HeaderLabel, PaginationBar, type ServerPagination } from './DataTable';
 import { cellKey, statusReducer, type CellStatus } from './editableGrid/cellStatus';
+import { FillHandle } from './editableGrid/FillHandle';
+import { fillRange, parseClipboard } from './editableGrid/gridFill';
 import { afterCommit, editKeyAction, idleKeyAction, isToggleLock, type CellPos } from './editableGrid/gridKeys';
 import { readLocked, writeLocked } from './editableGrid/gridLock';
 import { RowSaveQueue, type SaveResult } from './editableGrid/rowSaveQueue';
+import { useFillDrag } from './editableGrid/useFillDrag';
 import { editMoneyInput } from './moneyInputEdit';
 
 export type { SaveResult } from './editableGrid/rowSaveQueue';
@@ -89,7 +93,10 @@ interface EditableGridProps<T, V> {
   /** Nhãn dòng ghép vào tên ô, thường là mã SKU */
   rowLabel: (row: T) => string;
   getVersion: (row: T) => V;
-  /** Gửi một ô; trả version mới để lượt sau cùng dòng dùng. Không ném lỗi thì tốt; ném thì ô hiện câu lỗi chung */
+  /**
+   * Gửi một ô; trả version mới để lượt sau cùng dòng dùng. Không ném lỗi thì tốt; ném thì ô hiện câu lỗi chung.
+   * Hoàn tác kéo chép về ô trống thì `value` là null, kể cả cột mà `parse('')` báo lỗi (ô bắt buộc lúc đầu chưa điền)
+   */
   save: (row: T, columnId: string, value: unknown, version: V) => Promise<SaveResult<V>>;
   /**
    * Lỗi từ ngoài bảng của một ô, vd kiểm form khi bấm Lưu cả phiếu. Hiện khi ô không có trạng thái lưu riêng; nối qua
@@ -124,6 +131,21 @@ interface Editing {
   error?: string;
   /** Mở bằng gõ đè: đặt con trỏ cuối thay vì chọn hết */
   typed: boolean;
+}
+
+/** Một ô sắp ghi khi kéo chép, dán */
+interface CellWrite {
+  row: number;
+  col: number;
+  raw: string;
+}
+
+/** Ô đã ghi trong lần kéo chép, dán gần nhất: chữ cũ để hoàn tác, giá trị mới để biết ô có bị sửa tiếp không */
+interface UndoCell {
+  rowId: string;
+  columnId: string;
+  before: string;
+  after: unknown;
 }
 
 const SAVED_MS = 1200;
@@ -169,6 +191,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
   statusesRef.current = statuses;
   const [announce, setAnnounce] = useState('');
   const tableRef = useRef<HTMLTableElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const undoRef = useRef<Promise<UndoCell[]> | null>(null);
   const pendingFocus = useRef(false);
 
   const [queue] = useState(
@@ -235,29 +259,49 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     [gridId],
   );
 
-  const runSave = (rowId: string, col: GridColumn<T>, value: unknown, draft: string) => {
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((t) => window.clearTimeout(t));
+  }, []);
+  /** Tắt dấu đã lưu sau khoảng 1 giây */
+  const expireLater = (rowId: string, columnId: string) => {
+    const t = window.setTimeout(() => {
+      timers.current.delete(t);
+      dispatch({ type: 'expire', rowId, columnId });
+    }, SAVED_MS);
+    timers.current.add(t);
+  };
+
+  /** Trả true khi lưu được. `after`: đợi lượt này xong mới gửi */
+  const runSave = (rowId: string, col: GridColumn<T>, value: unknown, draft: string, after?: Promise<unknown>): Promise<boolean> => {
     // Bản chụp của chính dòng này lúc xếp lượt: dòng đã rời bảng (đổi trang, lọc) vẫn gửi đúng SKU
     const snapshot = findRow(rowId);
-    if (!snapshot) return;
+    if (!snapshot) return Promise.resolve(false);
     dispatch({ type: 'saving', rowId, columnId: col.id, draft });
     const label = `${col.label ?? col.header} ${latest.current.rowLabel(snapshot)}`;
-    queue
+    return queue
       .run(
         rowId,
         () => latest.current.getVersion(findRow(rowId) ?? snapshot),
         (version) => latest.current.save(findRow(rowId) ?? snapshot, col.id, value, version),
+        after,
       )
       .then(
         (result) => {
           if (result.ok) {
             dispatch({ type: 'saved', rowId, columnId: col.id });
             setAnnounce(`Đã lưu ${label}`);
-            window.setTimeout(() => dispatch({ type: 'expire', rowId, columnId: col.id }), SAVED_MS);
+            expireLater(rowId, col.id);
           } else {
             dispatch({ type: 'error', rowId, columnId: col.id, message: result.error, draft, conflict: result.conflict });
           }
+          return result.ok;
         },
-        (e: unknown) => dispatch({ type: 'error', rowId, columnId: col.id, message: getErrorMessage(e), draft }),
+        (e: unknown) => {
+          dispatch({ type: 'error', rowId, columnId: col.id, message: getErrorMessage(e), draft });
+          return false;
+        },
       );
   };
 
@@ -270,9 +314,152 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     const before = col.edit.parse(col.edit.raw(row));
     const unchanged = before.ok && JSON.stringify(before.value) === JSON.stringify(parsed.value);
     if (unchanged) dispatch({ type: 'clear', rowId, columnId: col.id });
-    else runSave(rowId, col, parsed.value, raw);
+    else void runSave(rowId, col, parsed.value, raw);
     return true;
   };
+
+  /**
+   * Ghi nhiều ô một lần (kéo chép, dán). Ô không sửa được thì bỏ qua. Các dòng gửi lần lượt: trang sản phẩm ghi cả sản
+   * phẩm vào cache sau mỗi lượt, gửi song song mà câu trả lời về lệch thứ tự thì số cũ hiện lại
+   */
+  const writeCells = (writes: CellWrite[], verb: string) => {
+    const jobs: Promise<UndoCell | null>[] = [];
+    let previous: Promise<unknown> = Promise.resolve();
+    let skipped = 0;
+    let invalidCount = 0;
+    for (const w of writes) {
+      const row = rows[w.row];
+      const col = columns[w.col];
+      if (!row || !col?.edit || !isEditable(row, col)) {
+        skipped++;
+        continue;
+      }
+      const rowId = getRowId(row);
+      const parsed = col.edit.parse(w.raw);
+      if (!parsed.ok) {
+        invalidCount++;
+        dispatch({ type: 'error', rowId, columnId: col.id, message: parsed.error, draft: w.raw });
+        continue;
+      }
+      const before = col.edit.raw(row);
+      const old = col.edit.parse(before);
+      // Ô đang có lượt chờ thì số trong bảng chưa phải số cuối, vẫn gửi
+      if (!queue.pending(rowId) && old.ok && sameValue(old.value, parsed.value)) {
+        dispatch({ type: 'clear', rowId, columnId: col.id });
+        continue;
+      }
+      const job = runSave(rowId, col, parsed.value, w.raw, previous);
+      previous = job;
+      jobs.push(job.then((ok) => (ok ? { rowId, columnId: col.id, before, after: parsed.value } : null)));
+    }
+    const skippedText = skipped ? ` Bỏ qua ${skipped} ô không sửa được.` : '';
+    if (!jobs.length) {
+      if (invalidCount) toast.error(`${invalidCount} ô có giá trị chưa hợp lệ, xem các ô báo đỏ.${skippedText}`);
+      else if (skipped) toast.warning(`Không có ô nào sửa được để ${verb.toLowerCase()}.`);
+      return;
+    }
+    const batch = Promise.all(jobs).then((cells) => cells.filter((c) => c !== null));
+    undoRef.current = batch;
+    void batch.then((cells) => {
+      const failed = jobs.length - cells.length + invalidCount;
+      const action = cells.length ? { label: 'Hoàn tác', onClick: () => void undo(batch) } : undefined;
+      if (failed) toast.error(`${verb} ${cells.length} ô, ${failed} ô chưa lưu được, xem các ô báo đỏ.${skippedText}`, { action });
+      else toast.success(`${verb} ${cells.length} ô.${skippedText}`, { action });
+    });
+  };
+
+  /** Trả các ô của lần kéo chép, dán về chữ cũ. Ô đã sửa tiếp sau đó, hay dòng không còn trên trang, thì giữ nguyên */
+  const undo = async (batch: Promise<UndoCell[]>) => {
+    if (undoRef.current === batch) undoRef.current = null;
+    const cells = await batch;
+    // Để bảng vẽ xong số vừa lưu rồi mới so
+    await new Promise((resolve) => window.setTimeout(resolve));
+    const jobs: Promise<boolean>[] = [];
+    let previous: Promise<unknown> = Promise.resolve();
+    let kept = 0;
+    for (const cell of cells) {
+      const row = findRow(cell.rowId);
+      const col = latest.current.columns.find((c) => c.id === cell.columnId);
+      const now = row && col?.edit?.parse(col.edit.raw(row));
+      if (!row || !col?.edit || readOnlyReason(row, col) || !now?.ok || !sameValue(now.value, cell.after)) {
+        kept++;
+        continue;
+      }
+      const old = col.edit.parse(cell.before);
+      if (!old.ok && cell.before.trim()) {
+        kept++;
+        continue;
+      }
+      const job = runSave(cell.rowId, col, old.ok ? old.value : null, cell.before, previous);
+      previous = job;
+      jobs.push(job);
+    }
+    const done = (await Promise.all(jobs)).filter(Boolean).length;
+    const failed = jobs.length - done;
+    const keptText = kept ? ` Giữ nguyên ${kept} ô đã sửa tiếp hoặc không còn trên trang.` : '';
+    if (failed) toast.error(`Đã hoàn tác ${done} ô, ${failed} ô chưa lưu được, xem các ô báo đỏ.${keptText}`);
+    else toast.success(`Đã hoàn tác ${done} ô.${keptText}`);
+  };
+
+  /** Chữ đang hiện ở ô: chữ vừa gõ nếu chưa lưu xong, không thì số đã lưu */
+  const cellText = (p: CellPos) => {
+    const row = rows[p.row];
+    const col = columns[p.col];
+    if (!row || !col?.edit) return null;
+    const st = statusOf(getRowId(row), col.id);
+    return st && st.kind !== 'saved' ? st.draft : editText(col, row);
+  };
+
+  /** Chép nguyên giá trị ô `from` sang các dòng tới `to`, không tự tăng số */
+  const fillFrom = (col: number, from: number, to: number) => {
+    const raw = cellText({ row: from, col });
+    const parsed = raw === null ? undefined : columns[col]?.edit?.parse(raw);
+    if (raw === null || !parsed) return;
+    if (!parsed.ok) {
+      toast.error(`Chưa chép được: ${parsed.error}`);
+      return;
+    }
+    writeCells(
+      fillRange(from, to).map((row) => ({ row, col, raw })),
+      'Đã chép',
+    );
+  };
+  const fill = useFillDrag({
+    scrollRef,
+    getRows: () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tbody tr[data-row-id]') ?? []),
+    onFill: ({ key, from, to }) => fillFrom(colIndex(key), from, to),
+  });
+
+  /**
+   * Nghe ở document: khi không bôi đen chữ, trình duyệt gửi copy, paste tới chỗ con trỏ chữ nằm lần cuối chứ không tới ô
+   * đang focus. Chỉ nhận khi đang chọn ô; đang gõ trong ô nhập thì để trình duyệt lo
+   */
+  const clipboard = useRef<(e: globalThis.ClipboardEvent) => void>(() => undefined);
+  clipboard.current = (e) => {
+    const focused = document.activeElement;
+    if (!e.clipboardData || editingRef.current || focused?.getAttribute('role') !== 'gridcell' || !tableRef.current?.contains(focused)) return;
+    if (e.type === 'copy') {
+      const text = window.getSelection()?.toString() ? null : cellText(pos);
+      if (text === null) return;
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', text);
+      return;
+    }
+    const text = locked ? '' : e.clipboardData.getData('text/plain');
+    if (!text) return;
+    e.preventDefault();
+    const writes = parseClipboard(text).flatMap((line, r) => line.map((raw, c) => ({ row: pos.row + r, col: pos.col + c, raw })));
+    writeCells(writes, 'Đã dán');
+  };
+  useEffect(() => {
+    const on = (e: globalThis.ClipboardEvent) => clipboard.current(e);
+    document.addEventListener('copy', on);
+    document.addEventListener('paste', on);
+    return () => {
+      document.removeEventListener('copy', on);
+      document.removeEventListener('paste', on);
+    };
+  }, []);
 
   const openEditor = (p: CellPos, initial: string | null) => {
     const row = rows[p.row];
@@ -355,6 +542,19 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
           cell.focus();
         }
       }
+      return;
+    }
+    const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+    const key = e.key.toLowerCase();
+    if (ctrl && key === 'd' && !locked) {
+      // Ctrl+D chép ô trên xuống; chặn cả khi ô không sửa được để trình duyệt không mở hộp đánh dấu trang
+      e.preventDefault();
+      if (pos.row > 0 && isEditable(rows[pos.row], columns[pos.col])) fillFrom(pos.col, pos.row - 1, pos.row);
+      return;
+    }
+    if (ctrl && key === 'z' && !locked && undoRef.current) {
+      e.preventDefault();
+      void undo(undoRef.current);
       return;
     }
     const action = idleKeyAction(e, { pos, rows: rowCount, cols: colCount, editable: isEditable(rows[pos.row], columns[pos.col]) });
@@ -449,7 +649,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
       dispatch({ type: 'error', rowId, columnId, message, draft, conflict }),
     markSaved: (rowId, columnId) => {
       dispatch({ type: 'saved', rowId, columnId });
-      window.setTimeout(() => dispatch({ type: 'expire', rowId, columnId }), SAVED_MS);
+      expireLater(rowId, columnId);
     },
     firstInvalid,
   }));
@@ -478,14 +678,14 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
               Khoá sửa
             </Button>
             <span id={lockId} className="text-xs text-muted-foreground" data-testid="grid-lock-state">
-              {locked ? 'Đang khoá. Bấm nút hoặc Ctrl+E để sửa.' : 'Đang cho sửa: bấm đúp, Enter hoặc gõ vào ô; Enter lưu, Esc huỷ.'}
+              {locked ? 'Đang khoá. Bấm nút hoặc Ctrl+E để sửa.' : 'Đang cho sửa: bấm đúp, Enter hoặc gõ vào ô; Enter lưu, Esc huỷ. Kéo góc ô để chép.'}
             </span>
           </>
         )}
         {selectedCount ? <span className="text-sm text-muted-foreground">Đã chọn {selectedCount} dòng</span> : null}
         {actions && <div className="flex flex-wrap items-center gap-2 md:ml-auto">{actions}</div>}
       </div>
-      <div className={cn('overflow-auto transition-opacity', maxHeightClass, fetching && !loading && 'opacity-60')}>
+      <div ref={scrollRef} className={cn('overflow-auto transition-opacity', maxHeightClass, fetching && !loading && 'opacity-60')}>
         <table
           ref={tableRef}
           role="grid"
@@ -554,6 +754,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                       const st = statusOf(rowId, col.id);
                       const ro = readOnlyReason(row, col);
                       const editable = isEditable(row, col);
+                      const filling = editable && fill.inRange(col.id, r);
                       const errId = `${gridId}-err-${rowId}-${col.id}`;
                       const errorText = ed?.error ?? (st ? (st.kind === 'error' ? st.message : undefined) : props.cellError?.(row, col.id));
                       const name = col.edit ? `${col.label ?? col.header} ${rowLabel(row)}` : undefined;
@@ -565,6 +766,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                           data-col-id={col.id}
                           data-testid={col.testId}
                           data-status={st?.kind}
+                          data-filling={filling ? '' : undefined}
                           data-interactive={col.interactive ? '' : undefined}
                           tabIndex={ed ? -1 : isActive ? 0 : -1}
                           aria-label={col.edit && !ed ? `${name}: ${displayText(st, editText(col, row))}` : undefined}
@@ -585,6 +787,9 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                             col.numeric && 'text-end tabular-nums whitespace-nowrap',
                             col.sticky && 'sticky left-0 z-10 bg-card group-data-[state=selected]/row:bg-accent',
                             editable && 'cursor-text hover:bg-accent/60 focus:bg-accent/60',
+                            editable && isActive && !ed && 'ring-1 ring-primary ring-inset',
+                            editable && isActive && !col.sticky && 'relative',
+                            filling && 'bg-primary/10 hover:bg-primary/10 focus:bg-primary/10',
                             errorText && 'ring-1 ring-destructive ring-inset',
                             col.className,
                           )}
@@ -627,6 +832,15 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                               })}
                             </>
                           )}
+                          {editable && isActive && !ed && rowCount > 1 && (
+                            <FillHandle
+                              onStart={(e) => {
+                                cellEl({ row: r, col: c })?.focus();
+                                fill.start(e, col.id, r);
+                              }}
+                              onFillToEnd={() => fillFrom(c, r, rowCount - 1)}
+                            />
+                          )}
                           {errorText && !ed && (
                             <div className="mt-0.5 grid justify-items-end gap-0.5 text-start whitespace-normal">
                               <span id={errId} className="text-xs text-destructive-text" data-testid="cell-error">
@@ -664,6 +878,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     </div>
   );
 }
+
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Chữ đặt sẵn trong ô sửa: ô tiền thì có ngăn nghìn */
 const editText = <T,>(col: GridColumn<T>, row: T) => {

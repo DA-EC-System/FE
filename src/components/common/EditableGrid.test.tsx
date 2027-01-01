@@ -3,6 +3,7 @@ import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import { EditableGrid, type EditableGridApi, type GridColumn, type SaveResult } from './EditableGrid';
 import { parseCell } from './editableGrid/cellParse';
 
@@ -355,5 +356,135 @@ describe('EditableGrid: ô tiền', () => {
     expect(input.value).toBe('12.412');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.anything(), 'price', 12412, 1));
+  });
+});
+
+describe('EditableGrid: kéo chép, dán như Excel', () => {
+  const C: Row = { id: 'c', sku: 'SKU-C', price: null, weight: null, version: 3 };
+  const rows = [A, B, C];
+  /** jsdom không dựng hình: mỗi dòng cao 30, dòng đầu từ 0 */
+  const layout = () =>
+    document.querySelectorAll<HTMLElement>('tr[data-row-id]').forEach((tr, i) => {
+      tr.getBoundingClientRect = () => ({ top: i * 30, bottom: (i + 1) * 30 }) as DOMRect;
+    });
+  const mockScrollBox = () => {
+    const box = screen.getByRole('grid').parentElement!;
+    box.getBoundingClientRect = () => ({ top: 0, bottom: 300 }) as DOMRect;
+  };
+  const handle = () => document.querySelector<HTMLElement>('[data-fill-handle]');
+  // jsdom không có PointerEvent: dùng MouseEvent cùng tên để có `button`, `clientY`
+  const pointer = (target: Element | Window, type: string, clientY: number) =>
+    fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientY }));
+  const drag = (toY: number) => {
+    layout();
+    mockScrollBox();
+    pointer(handle()!, 'pointerdown', 29);
+    pointer(window, 'pointermove', toY);
+  };
+  const calls = (save: ReturnType<typeof setup>['save']) => save.mock.calls.map(([r, c, v]) => [r.id, c, v]);
+
+  it('đang khoá hoặc ô không sửa được thì không có góc kéo', () => {
+    setup({ rows });
+    act(() => cell('a', 'price').focus());
+    expect(handle()).toBeNull();
+    fireEvent.click(lockButton());
+    expect(handle()).not.toBeNull();
+    act(() => cell('a', 'sku').focus());
+    expect(handle()).toBeNull();
+  });
+
+  it('kéo xuống chép nguyên giá trị cho các dòng, gửi lần lượt từng dòng', async () => {
+    let release: (() => void)[] = [];
+    const { save } = setup({
+      rows,
+      unlocked: true,
+      save: (_r, _c, _v, version) => new Promise((resolve) => release.push(() => resolve({ ok: true, version: version + 1 }))),
+    });
+    act(() => cell('a', 'price').focus());
+    drag(75);
+    expect(cell('c', 'price').hasAttribute('data-filling')).toBe(true);
+    fireEvent.pointerUp(window);
+    // Hiện số mới ở mọi ô ngay, nhưng dòng sau đợi dòng trước lưu xong
+    expect(cell('c', 'price').textContent).toBe('100');
+    await waitFor(() => expect(calls(save)).toEqual([['b', 'price', 100]]));
+    act(() => release[0]!());
+    await waitFor(() => expect(calls(save)).toEqual([['b', 'price', 100], ['c', 'price', 100]]));
+    expect(save.mock.calls[1]![3]).toBe(3);
+    await act(async () => release[1]!());
+    release = [];
+  });
+
+  it('Esc khi đang kéo thì không chép', () => {
+    const { save } = setup({ rows, unlocked: true });
+    act(() => cell('a', 'price').focus());
+    drag(75);
+    expect(cell('c', 'price').hasAttribute('data-filling')).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerUp(window);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('bấm đúp góc ô chép tới dòng cuối, không mở ô sửa', async () => {
+    const { save } = setup({ rows, unlocked: true });
+    act(() => cell('a', 'weight').focus());
+    fireEvent.doubleClick(handle()!);
+    expect(editor()).toBeNull();
+    await waitFor(() => expect(calls(save)).toEqual([['b', 'weight', 200], ['c', 'weight', 200]]));
+  });
+
+  it('Ctrl+D chép ô ngay trên', async () => {
+    const { save } = setup({ rows, unlocked: true });
+    act(() => cell('b', 'price').focus());
+    fireEvent.keyDown(cell('b', 'price'), { key: 'd', ctrlKey: true });
+    await waitFor(() => expect(calls(save)).toEqual([['b', 'price', 100]]));
+  });
+
+  it('dán nhiều dòng nhiều cột từ Excel; ô sai báo đỏ, không gửi', async () => {
+    const error = vi.spyOn(toast, 'error');
+    const { save } = setup({ rows, unlocked: true });
+    act(() => cell('a', 'price').focus());
+    fireEvent.paste(cell('a', 'price'), { clipboardData: { getData: () => '1.000\t10\r\nabc\t20\r\n' } });
+    await waitFor(() => expect(calls(save)).toEqual([['a', 'price', 1000], ['a', 'weight', 10], ['b', 'weight', 20]]));
+    expect(cell('b', 'price').getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('1 ô chưa lưu được'), expect.anything()));
+  });
+
+  it('Ctrl+Z trả các ô về số cũ, ô cũ trống gửi null kể cả khi cột không nhận chữ trống; ô sửa tiếp thì giữ', async () => {
+    window.localStorage.setItem('editable-grid:undo:unlocked', '1');
+    const required: GridColumn<Row>[] = [
+      columns[0]!,
+      {
+        ...columns[1]!,
+        edit: { raw: columns[1]!.edit!.raw, parse: (raw) => (raw.trim() ? parseCell(raw) : { ok: false, error: 'Nhập giá' }) },
+      },
+    ];
+    let data = [A, B, C, { ...C, id: 'd', sku: 'SKU-D' }];
+    const sent: unknown[] = [];
+    const view = () => (
+      <EditableGrid
+        gridId="undo"
+        aria-label="Bảng thử"
+        columns={required}
+        rows={data}
+        getRowId={(r) => r.id}
+        rowLabel={(r) => r.sku}
+        getVersion={(r) => r.version}
+        canEdit
+        save={async (row, _c, value, version) => {
+          sent.push([row.id, value]);
+          data = data.map((r) => (r.id === row.id ? { ...r, price: value as number | null, version: version + 1 } : r));
+          return { ok: true, version: version + 1 };
+        }}
+      />
+    );
+    const { rerender } = render(view());
+    act(() => cell('a', 'price').focus());
+    fireEvent.doubleClick(handle()!);
+    await waitFor(() => expect(sent).toHaveLength(3));
+    data = data.map((r) => (r.id === 'd' ? { ...r, price: 555 } : r));
+    rerender(view());
+    sent.length = 0;
+    fireEvent.keyDown(cell('a', 'price'), { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(sent).toEqual([['b', 300], ['c', null]]));
   });
 });

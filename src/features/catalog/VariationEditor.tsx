@@ -1,5 +1,9 @@
-import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Check, ChevronsUpDown, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { FillHandle } from '@/components/common/editableGrid/FillHandle';
+import { fillRange, parseClipboard } from '@/components/common/editableGrid/gridFill';
+import { useFillDrag } from '@/components/common/editableGrid/useFillDrag';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { MoneyInput } from '@/components/common/MoneyInput';
 import { HelpTip } from '@/components/common/HelpTip';
@@ -20,12 +24,11 @@ import {
   MAX_AXIS_VALUE,
   MAX_VARIANTS,
   axisAttribute,
-  FACT_KEYS,
   axisErrors,
   draftRows,
   factsOf,
-  fillFacts,
   sameText,
+  setFactTexts,
   valueError,
   type AxisDraft,
   type FactKey,
@@ -90,7 +93,9 @@ export function VariationEditor({
   onImagesBusyChange,
   allowed,
 }: VariationEditorProps) {
-  const [bulk, setBulk] = useState<FactsDraft>({});
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+  const planRef = useRef<HTMLDivElement>(null);
   const setFact = (id: string, key: FactKey, text: string) =>
     onChange({ ...value, facts: { ...value.facts, [id]: { ...value.facts?.[id], [key]: text } } });
   const [touched, setTouched] = useState<string[]>([]);
@@ -99,6 +104,44 @@ export function VariationEditor({
   const includedCount = rows.filter((r) => r.included).length;
   const tooMany = includedCount > MAX_VARIANTS ? `Tối đa ${MAX_VARIANTS} biến thể mỗi lần tạo` : null;
   const shownError = tooMany ?? error;
+
+  const shownRows = rows.slice(0, MAX_ROWS_SHOWN);
+  /** Ghi một cột cho nhiều dòng, có Hoàn tác. Dòng đã bỏ tick thì bỏ qua */
+  const writeFacts = (key: FactKey, writes: { row: number; text: string }[], verb: string) => {
+    const before: Record<string, string> = {};
+    const after: Record<string, string> = {};
+    for (const w of writes) {
+      const r = shownRows[w.row];
+      if (!r?.included) continue;
+      const old = value.facts?.[r.id]?.[key] ?? '';
+      if (old === w.text) continue;
+      before[r.id] = old;
+      after[r.id] = w.text;
+    }
+    const count = Object.keys(after).length;
+    if (!count) return;
+    onChange(setFactTexts(value, key, after));
+    toast.success(`${verb} ${count} ô.`, {
+      action: {
+        label: 'Hoàn tác',
+        onClick: () => {
+          const now = latest.current;
+          // Ô đã gõ lại sau khi chép thì giữ
+          const back = Object.fromEntries(Object.entries(before).filter(([id]) => now.value.facts?.[id]?.[key] === after[id]));
+          now.onChange(setFactTexts(now.value, key, back));
+        },
+      },
+    });
+  };
+  const fillFact = (key: FactKey, from: number, to: number) => {
+    const text = value.facts?.[shownRows[from]?.id ?? '']?.[key] ?? '';
+    writeFacts(key, fillRange(from, to).map((row) => ({ row, text })), 'Đã chép');
+  };
+  const fill = useFillDrag({
+    scrollRef: planRef,
+    getRows: () => Array.from(planRef.current?.querySelectorAll<HTMLElement>('tbody tr') ?? []),
+    onFill: ({ key, from, to }) => fillFact(key as FactKey, from, to),
+  });
 
   // Đổi nhóm thì tổ hợp đổi: bỏ danh sách tổ hợp đã loại cho chắc
   const setAxes = (axes: AxisDraft[]) => onChange({ ...value, axes, excluded: [] });
@@ -160,7 +203,7 @@ export function VariationEditor({
 
       {onImagesBusyChange && <AxisImagesField value={value} onChange={onChange} onBusyChange={onImagesBusyChange} />}
 
-      <div className="overflow-x-auto rounded-md border">
+      <div ref={planRef} className="overflow-x-auto rounded-md border">
         <Table data-testid="variant-plan">
           <TableHeader>
             <TableRow>
@@ -187,34 +230,7 @@ export function VariationEditor({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {withFacts && includedCount > 1 && (
-              <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableCell />
-                <TableCell colSpan={2} className="text-sm text-muted-foreground">
-                  Điền một lần cho mọi biến thể
-                </TableCell>
-                <FactCells
-                  values={bulk}
-                  label="mọi biến thể"
-                  onChange={(k, t) => setBulk((b) => ({ ...b, [k]: t }))}
-                  after={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!FACT_KEYS.some((k) => bulk[k]?.trim())}
-                      onClick={() => {
-                        onChange(fillFacts(value, bulk));
-                        setBulk({});
-                      }}
-                    >
-                      Áp dụng
-                    </Button>
-                  }
-                />
-              </TableRow>
-            )}
-            {rows.slice(0, MAX_ROWS_SHOWN).map((r) => {
+            {shownRows.map((r, index) => {
               const label = r.options.join(' / ') || 'Mặc định';
               return (
                 <TableRow key={r.id || 'default'} className={cn(!r.included && 'opacity-50')}>
@@ -235,6 +251,20 @@ export function VariationEditor({
                         errors={submitted ? factsOf(value.facts?.[r.id]).errors : undefined}
                         label={label}
                         onChange={(k, t) => setFact(r.id, k, t)}
+                        fill={
+                          includedCount > 1
+                            ? {
+                                filling: (k) => fill.inRange(k, index),
+                                start: (e, k) => fill.start(e, k, index),
+                                toEnd: (k) => fillFact(k, index, shownRows.length - 1),
+                                fromAbove: (k) => {
+                                  const above = shownRows.slice(0, index).filter((x) => x.included).at(-1);
+                                  if (above) writeFacts(k, [{ row: index, text: value.facts?.[above.id]?.[k] ?? '' }], 'Đã chép');
+                                },
+                                paste: (k, texts) => writeFacts(k, texts.map((text, i) => ({ row: index + i, text })), 'Đã dán'),
+                              }
+                            : undefined
+                        }
                       />
                     ) : (
                       <TableCell colSpan={3} />
@@ -256,6 +286,7 @@ export function VariationEditor({
       </p>
       {withFacts && (
         <p className="text-xs text-muted-foreground">
+          {includedCount > 1 && 'Kéo góc ô xuống để chép cho các dòng dưới. '}
           Ô trống vẫn tạo được; sản phẩm chưa &lsquo;Sẵn sàng&rsquo; tới khi đủ thực nhận mong muốn, cân nặng và kích thước gói.
         </p>
       )}
@@ -274,25 +305,62 @@ function FactCells({
   errors,
   label,
   onChange,
-  after,
+  fill,
 }: {
   values: FactsDraft;
   errors?: Partial<Record<FactKey, string>>;
   label: string;
   onChange: (key: FactKey, text: string) => void;
-  after?: ReactNode;
+  /** Kéo góc ô để chép như Excel; không có khi chỉ một biến thể */
+  fill?: {
+    filling: (key: FactKey) => boolean;
+    start: (e: PointerEvent, key: FactKey) => void;
+    toEnd: (key: FactKey) => void;
+    fromAbove: (key: FactKey) => void;
+    /** Dán nhiều dòng từ Excel, bắt đầu ở ô này */
+    paste: (key: FactKey, texts: string[]) => void;
+  };
 }) {
   const cell = (k: FactKey, width: string) => {
-    const common = { value: values[k] ?? '', className: 'h-8', 'aria-label': `${FACT_LABELS[k]} ${label}`, 'aria-invalid': Boolean(errors?.[k]) };
+    const common = {
+      value: values[k] ?? '',
+      className: cn('h-8', fill?.filling(k) && 'border-primary bg-primary/10'),
+      'aria-label': `${FACT_LABELS[k]} ${label}`,
+      'aria-invalid': Boolean(errors?.[k]),
+    };
     const measured = isMeasureField(k) ? parseMeasure(k, values[k] ?? '') : null;
     const warning = measured?.ok && isMeasureField(k) ? measureWarning(k, measured.value) : null;
     return (
-      <div key={k} className={width}>
-        {k === 'targetNetPrice' ? (
-          <MoneyInput {...common} suffix="" onChange={(text) => onChange(k, text)} />
-        ) : (
-          <Input {...common} inputMode="decimal" placeholder={k === 'weightG' ? undefined : FACT_LABELS[k]} onChange={(e) => onChange(k, e.target.value)} />
-        )}
+      <div
+        key={k}
+        className={width}
+        onKeyDown={(e: KeyboardEvent) => {
+          if (!fill || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'd') return;
+          e.preventDefault();
+          fill.fromAbove(k);
+        }}
+        onPasteCapture={(e: ClipboardEvent) => {
+          const lines = parseClipboard(e.clipboardData.getData('text/plain'));
+          if (!fill || lines.length < 2) return;
+          e.preventDefault();
+          e.stopPropagation();
+          fill.paste(k, lines.map((line) => line[0] ?? ''));
+        }}
+      >
+        <div className="group/fill relative">
+          {k === 'targetNetPrice' ? (
+            <MoneyInput {...common} suffix="" onChange={(text) => onChange(k, text)} />
+          ) : (
+            <Input {...common} inputMode="decimal" placeholder={k === 'weightG' ? undefined : FACT_LABELS[k]} onChange={(e) => onChange(k, e.target.value)} />
+          )}
+          {fill && (
+            <FillHandle
+              className="hidden group-focus-within/fill:block group-hover/fill:block"
+              onStart={(e) => fill.start(e, k)}
+              onFillToEnd={() => fill.toEnd(k)}
+            />
+          )}
+        </div>
         {warning && <p className="mt-0.5 text-xs whitespace-normal text-warning-text">{warning}</p>}
         {errors?.[k] && <p className="mt-0.5 text-xs whitespace-normal text-destructive">{errors[k]}</p>}
       </div>
@@ -305,7 +373,6 @@ function FactCells({
       <TableCell>
         <div className="flex items-start gap-1">
           {SIDES.map((k) => cell(k, 'w-18'))}
-          {after}
         </div>
       </TableCell>
     </>

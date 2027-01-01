@@ -79,15 +79,10 @@ export function factsOf(draft: FactsDraft | undefined): { facts: VariantFacts; e
   return { facts, errors };
 }
 
-/** Điền một lần cho mọi variant: chỉ điền ô đang trống của các tổ hợp được giữ, không ghi đè */
-export function fillFacts(draft: VariantDraft, values: FactsDraft): VariantDraft {
+/** Ghi một ô số cho nhiều variant (kéo chép, dán, hoàn tác): `texts` là chữ theo id tổ hợp, ghi đè ô đang có */
+export function setFactTexts(draft: VariantDraft, key: FactKey, texts: Record<string, string>): VariantDraft {
   const facts = { ...draft.facts };
-  for (const options of includedCombos(draft)) {
-    const id = comboId(options);
-    const row = { ...facts[id] };
-    for (const k of FACT_KEYS) if (values[k]?.trim() && !row[k]?.trim()) row[k] = values[k];
-    facts[id] = row;
-  }
+  for (const [id, text] of Object.entries(texts)) facts[id] = { ...facts[id], [key]: text };
   return { ...draft, facts };
 }
 
