@@ -11,10 +11,12 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
+import { useStock } from '@/api/inventory.api';
 import { usePriceQuote, usePushListings } from '@/api/shops.api';
 import { usePushPreviews } from '@/api/readiness.api';
 import { ROUTES } from '@/router/routes';
 import { cn } from '@/lib/utils';
+import { formatMargin } from '@/utils/ledger';
 import { formatMoneyInput, parseMoney } from '@/utils/price';
 import type { ProductDetail } from '@/types/catalog';
 import type { PushPreviewRow } from '@/types/blocker';
@@ -22,10 +24,11 @@ import type { PriceQuoteRow, ProductListingRow, PushResult, Shop } from '@/types
 import { LISTING_STATUS_LABELS, platformLabel } from '../shopSchemas';
 import { pushResultBlocks, splitPushResults } from '../listingPush';
 import { blockerFix, canUseFix } from '../blockerFix';
-import { feePct, isOnPlatform, priceNote, priceRange, priceView, rowBlocker, rowReasons, stockToPushText, withPreview } from './publishRows';
+import { belowFloorText, feePct, isOnPlatform, priceNote, priceRange, priceView, rowBlocker, rowReasons, stockToPushText, withPreview } from './publishRows';
 import { shopDisplayName } from '../shopList';
 
 const keyOf = (shopId: string, variantId: string) => `${shopId}:${variantId}`;
+/** `x` là tỷ lệ (0.308 là 30,8%); số đã là phần trăm thì dùng `formatMargin` */
 const pct = (x: number) => `${(x * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
 
 interface ShopOutcome {
@@ -45,7 +48,7 @@ interface PublishPreviewProps {
   /** Sàn đã đủ thông tin và đã lưu */
   readyPlatforms: ReadonlySet<string>;
   /** Quyền cho nút tới chỗ sửa của mục chặn */
-  can: { product: boolean; finance: boolean };
+  can: { product: boolean; finance: boolean; cost: boolean };
   onFixPlatform: (platform: string) => void;
 }
 
@@ -64,9 +67,13 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
   const quote = usePriceQuote();
   const push = usePushListings();
   const navigate = useNavigate();
-  const standardOf = new Map(product.variants.map((v) => [v.id, v.standardPrice]));
+  const variantOf = new Map(product.variants.map((v) => [v.id, v]));
+  const stock = useStock({ productId: product.id, pageSize: 100 }, { enabled: can.cost });
+  const costOf = new Map((stock.data?.items ?? []).map((l) => [l.variantId, l.avgCost ?? null]));
   const platformOf = new Map(shops.map((s) => [s.id, s.platform]));
 
+  // Tính thử mọi dòng có giá, không chỉ dòng vừa gõ: biên lãi chỉ có ở kết quả tính thử. SKU đã lên sàn thì gửi giá đang
+  // bán; chưa lên sàn mà không gõ giá thì để BE lấy giá bộ lọc. BE nhận tối đa 200 dòng một lần
   // Giá đã gõ hợp lệ và khác giá BE tính sẵn: gửi tính thử sau khi ngừng gõ
   const typed = useMemo(() => {
     const out: { shopId: string; variantId: string; listPrice: number }[] = [];
@@ -79,26 +86,39 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
     return out;
   }, [edits, rows]);
   const lastSent = useRef('');
+  const quoteItems = useMemo(() => {
+    const typedOf = new Map(typed.map((t) => [keyOf(t.shopId, t.variantId), t.listPrice]));
+    return rows
+      .filter((r) => r.price !== null || typedOf.has(keyOf(r.shopId, r.variantId)))
+      .map((r) => {
+        const listPrice = typedOf.get(keyOf(r.shopId, r.variantId)) ?? (isOnPlatform(r) ? (r.price ?? undefined) : undefined);
+        return { shopId: r.shopId, variantId: r.variantId, ...(listPrice !== undefined && { listPrice }) };
+      })
+      .sort((a, b) => Number('listPrice' in b) - Number('listPrice' in a))
+      .slice(0, 200);
+  }, [rows, typed]);
   useEffect(() => {
-    const body = JSON.stringify(typed);
+    const body = JSON.stringify(quoteItems);
     if (body === lastSent.current) return;
     const t = setTimeout(() => {
       lastSent.current = body;
       const byShop: Record<string, Record<string, number>> = {};
       for (const x of typed) (byShop[x.shopId] ??= {})[x.variantId] = x.listPrice;
       setSentPrices(byShop);
-      if (!typed.length) {
+      if (!quoteItems.length) {
         setQuotes({});
         return;
       }
       quote.mutate(
-        { productId: product.id, items: typed },
+        { productId: product.id, items: quoteItems },
         {
           onSuccess: (items) => {
             setQuoteError(null);
             setQuotes(Object.fromEntries(items.map((q) => [keyOf(q.shopId, q.variantId), q])));
           },
           onError: (e) => {
+            // Chưa gõ giá nào thì chỉ thiếu biên lãi, số khác vẫn đúng: không báo
+            if (!typed.length) return;
             const status = getProblem(e)?.status;
             setQuoteError(status === 404 || status === 501 ? 'Máy chủ chưa tính thử được giá gõ tay; số dưới đây theo giá hiện tại.' : problemMessage(e));
           },
@@ -107,7 +127,7 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
     }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ gửi khi danh sách giá gõ đổi
-  }, [typed, product.id]);
+  }, [quoteItems, product.id]);
 
   // Kiểm trước khi đăng (FE#458, Documents/21 §18.11): mục chặn của từng dòng lấy từ `push-preview`, cùng hàm với readiness
   // và lệnh đăng của BE. SKU đã ở trên sàn không cần kiểm
@@ -131,7 +151,8 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
     const parsed = text === undefined ? null : parseMoney(text);
     const invalid = parsed && (!parsed.ok || !parsed.value) ? (parsed.ok ? 'Nhập giá niêm yết' : parsed.error) : null;
     const preview = previewOf.get(key);
-    const view = withPreview(priceView(r, quotes[key]), preview);
+    const quoted = quotes[key];
+    const view = { ...withPreview(priceView(r, text === undefined ? undefined : quoted), preview), marginPct: quoted?.marginPct ?? null };
     const platformReady = readyPlatforms.has(platformOf.get(r.shopId) ?? '');
     const onPlatform = isOnPlatform(r);
     // Chưa có kết quả kiểm: đang kiểm thì chờ; kiểm lỗi (BE cũ, mạng) thì lý do tính tạm như trước
@@ -304,8 +325,8 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
                         />
                         {v.invalid && <p className="mt-1 text-xs text-destructive-text">{v.invalid}</p>}
                         {v.manual && !v.invalid && <p className="mt-1 text-xs text-muted-foreground">Giá đặt tay</p>}
-                        {!v.manual && !v.invalid && priceNote(v.r, standardOf.get(v.r.variantId)) && (
-                          <p className="mt-1 text-xs text-muted-foreground">{priceNote(v.r, standardOf.get(v.r.variantId))}</p>
+                        {!v.manual && !v.invalid && priceNote(v.r, variantOf.get(v.r.variantId)) && (
+                          <p className="mt-1 text-xs whitespace-normal text-muted-foreground">{priceNote(v.r, variantOf.get(v.r.variantId))}</p>
                         )}
                       </>
                     )}
@@ -320,10 +341,10 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
                   </TableCell>
                   <TableCell className="text-right align-top">{v.view.netReceived !== null ? <Money value={v.view.netReceived} /> : '—'}</TableCell>
                   {showMargin && (
-                    <TableCell className="text-right align-top tabular-nums">{v.view.marginPct !== null ? pct(v.view.marginPct) : '—'}</TableCell>
+                    <TableCell className="text-right align-top tabular-nums">{formatMargin(v.view.marginPct)}</TableCell>
                   )}
                   <TableCell className="text-right align-top tabular-nums">{stockToPushText(v.preview ?? v.r)}</TableCell>
-                  <TableCell className="align-top">
+                  <TableCell className="min-w-56 align-top whitespace-normal">
                     {v.onPlatform && v.r.listing ? (
                       <Badge variant="outline">{LISTING_STATUS_LABELS[v.r.listing.status]}</Badge>
                     ) : v.checking ? (
@@ -343,7 +364,7 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
                           const fix = found && canUseFix(found, can) ? found : null;
                           return (
                             <li key={`${b.code}-${i}`} className="text-destructive-text">
-                              Chưa đăng: {b.label}
+                              Chưa đăng: {b.code === 'below_floor' ? belowFloorText(v.view.netReceived, costOf.get(v.r.variantId) ?? null) : b.label}
                               {fix && (
                                 <>
                                   {' '}

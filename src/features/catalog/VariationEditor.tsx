@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronsUpDown, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
+import { MoneyInput } from '@/components/common/MoneyInput';
 import { RequiredMark } from '@/components/common/RequiredMark';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -271,19 +272,19 @@ function FactCells({
   onChange: (key: FactKey, text: string) => void;
   after?: ReactNode;
 }) {
-  const cell = (k: FactKey, width: string) => (
-    <div key={k}>
-      <Input
-        value={values[k] ?? ''}
-        inputMode="numeric"
-        className={cn('h-8', width)}
-        aria-label={`${FACT_LABELS[k]} ${label}`}
-        aria-invalid={Boolean(errors?.[k])}
-        onChange={(e) => onChange(k, e.target.value)}
-      />
-      {errors?.[k] && <p className="mt-0.5 text-xs text-destructive">{errors[k]}</p>}
-    </div>
-  );
+  const cell = (k: FactKey, width: string) => {
+    const common = { value: values[k] ?? '', className: 'h-8', 'aria-label': `${FACT_LABELS[k]} ${label}`, 'aria-invalid': Boolean(errors?.[k]) };
+    return (
+      <div key={k} className={width}>
+        {k === 'standardPrice' || k === 'targetNetPrice' ? (
+          <MoneyInput {...common} suffix="" onChange={(text) => onChange(k, text)} />
+        ) : (
+          <Input {...common} inputMode="numeric" onChange={(e) => onChange(k, e.target.value)} />
+        )}
+        {errors?.[k] && <p className="mt-0.5 text-xs whitespace-normal text-destructive">{errors[k]}</p>}
+      </div>
+    );
+  };
   return (
     <>
       <TableCell>{cell('standardPrice', 'w-28')}</TableCell>

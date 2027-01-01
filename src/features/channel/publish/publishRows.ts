@@ -67,6 +67,7 @@ export interface PriceView {
   netReceived: number | null;
   belowFloor: boolean | null;
   feeWarning: 'over_50' | null;
+  /** Phần trăm sẵn (35.07 là 35,07%), không phải tỷ lệ như `feePct` */
   marginPct: number | null;
   /** Mã chặn của tính thử (`fee_not_configured`, `price_missing`, `fee_config_invalid`) */
   blockedCode: string | null;
@@ -152,23 +153,39 @@ export function withPreview(view: PriceView, preview: Pick<PushPreviewRow, 'list
 }
 
 /**
- * Ghi chú cạnh giá niêm yết khi giá sẽ đẩy khác giá chuẩn của SKU (FE#461): giải thích vì sao 1.240.000 chứ không phải
- * 1.234.567. null khi trùng giá chuẩn hoặc thiếu số
+ * Ghi chú cạnh giá niêm yết: giá này ở đâu ra (FE#461). Nêu đúng số gốc theo `priceSource` (Documents/21 §18.6.7): `shop`
+ * là bộ lọc giá tính từ giá muốn thực nhận, không phải từ giá chuẩn; `standard` mới là giá chuẩn. null khi không có gì cần nói
  */
 export function priceNote(
   row: Pick<ProductListingRow, 'price' | 'priceSource'>,
-  standardPrice: number | null | undefined,
+  variant: { standardPrice: number | null; targetNetPrice: number | null } | undefined,
 ): string | null {
-  if (row.price === null || standardPrice == null || row.price === standardPrice) return null;
-  const from = standardPrice.toLocaleString('vi-VN');
+  if (row.price === null) return null;
+  const num = (v: number) => v.toLocaleString('vi-VN');
+  const { standardPrice = null, targetNetPrice = null } = variant ?? {};
   switch (row.priceSource) {
     case 'override':
-      return `Giá đặt tay, giá chuẩn ${from}`;
+      return 'Giá đặt tay';
     case 'shop':
-      return `Giá theo gian hàng, tính từ giá chuẩn ${from}`;
+      return targetNetPrice === null ? 'Tính theo phí và thuế của gian hàng' : `Từ giá muốn thực nhận ${num(targetNetPrice)}, cộng phí và thuế`;
+    case 'standard':
+      return standardPrice === null || standardPrice === row.price ? 'Theo giá chuẩn' : `Làm tròn từ giá chuẩn ${num(standardPrice)}`;
     default:
-      return `Làm tròn từ ${from} theo quy tắc giá`;
+      return null;
   }
+}
+
+/**
+ * Câu ngắn cho dòng bị chặn vì dưới giá thấp nhất. `cost` chỉ có khi người dùng được xem giá vốn; không có thì không nhắc
+ * giá vốn để khỏi lộ số
+ */
+export function belowFloorText(netReceived: number | null, cost: number | null): string {
+  if (netReceived === null) return 'Giá thấp hơn mức cho phép';
+  const num = (v: number) => v.toLocaleString('vi-VN');
+  if (cost === null) return `Nhận về ${num(netReceived)}, thấp hơn mức cho phép`;
+  return netReceived < cost
+    ? `Bán lỗ: nhận về ${num(netReceived)}, giá vốn ${num(cost)}`
+    : `Lãi chưa đủ mức tối thiểu: nhận về ${num(netReceived)}, giá vốn ${num(cost)}`;
 }
 
 /** Chữ của ô "Tồn sẽ đẩy" (Documents/21 §18.9 R3, cùng nghĩa với `match-preview`); không chặn đăng */

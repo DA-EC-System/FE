@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import { HelpTip } from '@/components/common/HelpTip';
+import { UnitInput } from '@/components/common/UnitInput';
 import { RequiredMark } from '@/components/common/RequiredMark';
 import { RowAction } from '@/components/common/RowAction';
 import { Badge } from '@/components/ui/badge';
@@ -97,21 +98,17 @@ function SpecField({
         />
       )}
       {view.input === 'number' && (
-        <div className="relative max-w-56">
-          <Input
+        <div className="max-w-56">
+          <UnitInput
             id={id}
+            unit={view.unit || undefined}
             inputMode="decimal"
             value={draft.value}
             readOnly={readOnly}
             aria-invalid={Boolean(error)}
-            className={cn(view.unit && 'pr-12', missing && 'border-warning')}
+            className={cn(missing && 'border-warning')}
             onChange={(e) => onChange({ ...draft, value: e.target.value.replace(',', '.') })}
           />
-          {view.unit && (
-            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-              {view.unit}
-            </span>
-          )}
         </div>
       )}
       {view.input === 'date' && (

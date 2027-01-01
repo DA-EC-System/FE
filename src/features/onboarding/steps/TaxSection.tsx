@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Info } from 'lucide-react';
+import { UnitInput } from '@/components/common/UnitInput';
 import { RequiredMark } from '@/components/common/RequiredMark';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { PAYLOAD_FIELDS, REGIMES } from '@/features/finance/lifecycleShared';
 import { taxFieldsOf, type TaxFormErrors, type TaxFormValues, type TaxRegime } from '@/features/finance/feeForm';
@@ -97,24 +97,20 @@ export function TaxSection({
                   {labels[k].replace(/ \(%\)$/, '')}
                   <RequiredMark />
                 </label>
-                <div className="relative">
-                  <Input
-                    id={id}
-                    required
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="Nhập %"
-                    className="pr-8 text-right tabular-nums"
-                    value={values[k]}
-                    disabled={disabled}
-                    aria-invalid={Boolean(errors[k]) || undefined}
-                    aria-describedby={`${id}-help${errors[k] ? ` ${id}-err` : ''}`}
-                    onChange={(e) => onChange({ ...values, [k]: e.target.value }, k)}
-                  />
-                  <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-                    %
-                  </span>
-                </div>
+                <UnitInput
+                  unit="%"
+                  id={id}
+                  required
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="Nhập %"
+                  className="text-right"
+                  value={values[k]}
+                  disabled={disabled}
+                  aria-invalid={Boolean(errors[k]) || undefined}
+                  aria-describedby={`${id}-help${errors[k] ? ` ${id}-err` : ''}`}
+                  onChange={(e) => onChange({ ...values, [k]: e.target.value }, k)}
+                />
                 <span id={`${id}-help`} className="text-xs text-muted-foreground">
                   {FIELD_HINT[k]}
                 </span>

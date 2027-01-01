@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { Calculator, ChevronRight, Store } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { MoneyInput } from '@/components/common/MoneyInput';
+import { UnitInput } from '@/components/common/UnitInput';
 import { RequiredMark } from '@/components/common/RequiredMark';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActiveConfig, useFeeTemplates, useQuickConfig } from '@/api/financeLifecycle.api';
 import { getProblem } from '@/api/client';
@@ -182,20 +182,16 @@ export function FeeConfigStep({
         {money ? (
           <MoneyInput {...common} value={values[k]} onChange={(v) => set(k, v)} suffix={UNIT[k]} />
         ) : (
-          <div className="relative w-full">
-            <Input
-              {...common}
-              inputMode="decimal"
-              autoComplete="off"
-              className="pr-8 text-right tabular-nums"
-              placeholder={template ? undefined : 'Nhập'}
-              value={values[k]}
-              onChange={(e) => set(k, e.target.value)}
-            />
-            <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-              %
-            </span>
-          </div>
+          <UnitInput
+            {...common}
+            unit="%"
+            inputMode="decimal"
+            autoComplete="off"
+            className="text-right"
+            placeholder={template ? undefined : 'Nhập'}
+            value={values[k]}
+            onChange={(e) => set(k, e.target.value)}
+          />
         )}
         <span id={helpId} className="text-xs text-muted-foreground">
           {helpOf(k, shop.platform)}

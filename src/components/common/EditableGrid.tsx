@@ -17,12 +17,14 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/api/client';
 import { cn } from '@/lib/utils';
+import { formatMoneyText } from '@/utils/price';
 import { EmptyState } from './EmptyState';
 import { HeaderLabel, PaginationBar, type ServerPagination } from './DataTable';
 import { cellKey, statusReducer, type CellStatus } from './editableGrid/cellStatus';
 import { afterCommit, editKeyAction, idleKeyAction, isToggleLock, type CellPos } from './editableGrid/gridKeys';
 import { readLocked, writeLocked } from './editableGrid/gridLock';
 import { RowSaveQueue, type SaveResult } from './editableGrid/rowSaveQueue';
+import { editMoneyInput } from './moneyInputEdit';
 
 export type { SaveResult } from './editableGrid/rowSaveQueue';
 
@@ -50,6 +52,8 @@ export interface GridColumn<T> {
   /** Nội dung ô khi không sửa */
   render: (row: T) => ReactNode;
   edit?: {
+    /** Ô tiền: chữ trong ô sửa có ngăn nghìn khi gõ, như `MoneyInput` */
+    money?: boolean;
     /** Chữ đặt sẵn trong ô sửa (giá trị đang lưu) */
     raw: (row: T) => string;
     parse: (raw: string) => ParseResult;
@@ -276,7 +280,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     if (!row || !col?.edit || !isEditable(row, col)) return;
     const rowId = getRowId(row);
     const st = statusOf(rowId, col.id);
-    const current = st && st.kind !== 'saved' ? st.draft : col.edit.raw(row);
+    const current = st && st.kind !== 'saved' ? st.draft : editText(col, row);
     setActive(p);
     setEditing({ rowId, columnId: col.id, value: initial ?? current, typed: initial !== null });
   };
@@ -426,7 +430,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
         setEditing({
           rowId,
           columnId,
-          value: draft ?? col.edit!.raw(row),
+          value: draft ?? editText(col, row),
           typed: draft !== null,
           error: st?.kind === 'error' ? st.message : undefined,
         });
@@ -563,7 +567,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                           data-status={st?.kind}
                           data-interactive={col.interactive ? '' : undefined}
                           tabIndex={ed ? -1 : isActive ? 0 : -1}
-                          aria-label={col.edit && !ed ? `${name}: ${displayText(st, col.edit.raw(row))}` : undefined}
+                          aria-label={col.edit && !ed ? `${name}: ${displayText(st, editText(col, row))}` : undefined}
                           aria-readonly={col.edit ? !editable : undefined}
                           aria-invalid={errorText ? true : undefined}
                           aria-describedby={errorText ? errId : undefined}
@@ -591,6 +595,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                               value={ed.value}
                               typed={ed.typed}
                               numeric={col.numeric}
+                              money={col.edit.money}
                               error={ed.error}
                               errId={errId}
                               onChange={(value) => setEditing({ ...ed, value, error: undefined })}
@@ -660,6 +665,12 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
   );
 }
 
+/** Chữ đặt sẵn trong ô sửa: ô tiền thì có ngăn nghìn */
+const editText = <T,>(col: GridColumn<T>, row: T) => {
+  const raw = col.edit?.raw(row) ?? '';
+  return col.edit?.money ? formatMoneyText(raw) : raw;
+};
+
 const displayText = (st: CellStatus | undefined, raw: string) => {
   const text = st && st.kind !== 'saved' ? st.draft : raw;
   return text.trim() || 'trống';
@@ -670,6 +681,7 @@ function CellEditor({
   value,
   typed,
   numeric,
+  money,
   error,
   errId,
   onChange,
@@ -680,6 +692,7 @@ function CellEditor({
   value: string;
   typed: boolean;
   numeric?: boolean;
+  money?: boolean;
   error?: string;
   errId: string;
   onChange: (value: string) => void;
@@ -688,6 +701,13 @@ function CellEditor({
   onBlur: () => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const pendingCaret = useRef<number | null>(null);
+  // Ô tiền: đặt lại con trỏ sau khi React ghi chữ đã thêm dấu ngăn nghìn
+  useLayoutEffect(() => {
+    if (pendingCaret.current === null) return;
+    ref.current?.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -714,7 +734,13 @@ function CellEditor({
           error && 'border-destructive',
         )}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          if (!money) return onChange(e.target.value);
+          const el = e.target;
+          const next = editMoneyInput(value, el.value, el.selectionStart ?? el.value.length, (e.nativeEvent as InputEvent).inputType);
+          pendingCaret.current = next.caret;
+          onChange(next.text);
+        }}
         onKeyDown={(e) => {
           if (onKey(e)) {
             e.preventDefault();

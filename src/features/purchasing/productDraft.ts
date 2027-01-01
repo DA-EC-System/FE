@@ -8,6 +8,7 @@ import type {
 } from '@/types/purchasing';
 import type { SpecDrafts } from '@/features/catalog/specs/specValues';
 import { isMeasureField, parseMeasure, type MeasureField } from '@/utils/measure';
+import { parseGroupedInteger } from '@/utils/price';
 
 /**
  * Bản soạn trước sản phẩm mới (Documents/21 §16.3 "Bản soạn trước", Documents/29 bước 1). Hàm thuần cho trang soạn:
@@ -85,11 +86,10 @@ export function parseFacts(
 /** Một ô số của bảng Biến thể (bảng sửa từng ô, FE#476): cùng luật với `parseFacts`, ô trống là null */
 export function parseFact(key: VariantFactKey, text: string): { ok: true; value: number | null } | { ok: false; error: string } {
   if (isMeasureField(key)) return parseMeasure(key, text);
-  const raw = text.trim().replace(/[\s.,]/g, '');
-  if (!raw) return { ok: true, value: null };
-  const n = Number(raw);
+  const n = parseGroupedInteger(text);
+  if (n === null) return { ok: true, value: null };
   const rule = RULES[key];
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(n) || n < rule.min || n > rule.max) return { ok: false, error: rule.message };
+  if (n === undefined || n < rule.min || n > rule.max) return { ok: false, error: rule.message };
   return { ok: true, value: n };
 }
 

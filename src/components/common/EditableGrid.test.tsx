@@ -327,3 +327,33 @@ describe('EditableGrid: lỗi từ ngoài bảng, ô có ô nhập riêng (FE#47
     expect(save).toHaveBeenCalledWith(A, 'price', 150, 0);
   });
 });
+
+describe('EditableGrid: ô tiền', () => {
+  it('gõ 12412 hiện 12.412 ngay trong ô, lưu đúng số', async () => {
+    const save = vi.fn(async () => ({ ok: true as const, version: 2 }));
+    const price = numberColumn('price', 'Giá');
+    const user = userEvent.setup();
+    render(
+      <EditableGrid
+        gridId="money"
+        aria-label="Bảng tiền"
+        columns={[{ id: 'sku', header: 'SKU', render: (r: Row) => r.sku }, { ...price, edit: { ...price.edit!, money: true } }]}
+        rows={[{ id: 'a', sku: 'SKU-A', price: 1000, weight: null, version: 1 }]}
+        getRowId={(r) => r.id}
+        rowLabel={(r) => r.sku}
+        getVersion={(r) => r.version}
+        save={save}
+        canEdit
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Khoá sửa' }));
+    await user.dblClick(screen.getByTestId('col-price'));
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('1.000');
+    await user.clear(input);
+    await user.type(input, '12412');
+    expect(input.value).toBe('12.412');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.anything(), 'price', 12412, 1));
+  });
+});

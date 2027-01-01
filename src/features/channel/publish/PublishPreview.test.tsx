@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PushPreviewRow } from '@/types/blocker';
@@ -8,6 +8,8 @@ import type { ProductListingRow, Shop } from '@/types/shop';
 import { PublishPreview } from './PublishPreview';
 
 const preview = vi.hoisted(() => ({ result: [] as unknown[], calls: [] as unknown[] }));
+const quote = vi.hoisted(() => ({ mutate: vi.fn() }));
+vi.mock('@/api/inventory.api', () => ({ useStock: () => ({ data: { items: [{ variantId: 'v1', avgCost: 568111 }] } }) }));
 vi.mock('@/api/readiness.api', () => ({
   usePushPreviews: (inputs: unknown) => {
     preview.calls.push(inputs);
@@ -15,7 +17,7 @@ vi.mock('@/api/readiness.api', () => ({
   },
 }));
 vi.mock('@/api/shops.api', () => ({
-  usePriceQuote: () => ({ mutate: vi.fn() }),
+  usePriceQuote: () => quote,
   usePushListings: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -59,7 +61,7 @@ const previewRow = (variantId: string, over: Partial<PushPreviewRow> = {}): Push
   ...over,
 });
 
-const renderPreview = (can = { product: true, finance: true }) =>
+const renderPreview = (can = { product: true, finance: true, cost: true }) =>
   render(
     <MemoryRouter>
       <PublishPreview product={product} companyId="c1" shops={[shop]} rows={rows} readyPlatforms={new Set()} can={can} onFixPlatform={vi.fn()} />
@@ -89,7 +91,7 @@ describe('PublishPreview: bước 3 lấy mục chặn từ push-preview (FE#458
         isLoading: false,
       },
     ];
-    renderPreview({ product: true, finance: false });
+    renderPreview({ product: true, finance: false, cost: false });
     expect(preview.calls.at(-1)).toEqual([{ shopId: 's1', variantIds: ['v1', 'v2'] }]);
     const list = screen.getByTestId('preview-blockers');
     expect(list.textContent).toContain('Chưa đăng: Thiếu cân nặng');
@@ -115,5 +117,28 @@ describe('PublishPreview: bước 3 lấy mục chặn từ push-preview (FE#458
     renderPreview();
     expect(screen.getAllByText('Đang kiểm…')).toHaveLength(2);
     expect((screen.getByRole('button', { name: /Đang kiểm trước khi đăng/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('biên lãi BE trả 35.07 hiện 35,1%, có cả khi chưa gõ giá; dòng bán lỗ nói rõ lỗ', async () => {
+    quote.mutate.mockImplementation((_body, opts) =>
+      opts.onSuccess([{ shopId: 's1', variantId: 'v2', listPrice: 100000, netReceived: 80000, belowFloor: false, feeWarning: null, blocked: null, marginPct: 35.07 }]),
+    );
+    preview.result = [
+      {
+        data: [
+          previewRow('v1', {
+            status: 'blocked',
+            blockers: [{ code: 'below_floor', label: 'Giá theo bộ lọc giá…', scope: 'shop', target: { kind: 'variant_field', field: 'price' }, variantIds: ['v1'] }],
+          }),
+          previewRow('v2'),
+        ],
+        isError: false,
+        isLoading: false,
+      },
+    ];
+    renderPreview();
+    await waitFor(() => expect(screen.getByText(`${(35.07).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`)).toBeTruthy());
+    expect(quote.mutate.mock.calls[0]![0].items).toEqual([{ shopId: 's1', variantId: 'v1' }, { shopId: 's1', variantId: 'v2' }]);
+    expect(screen.getByTestId('preview-blockers').textContent).toContain('Bán lỗ');
   });
 });
