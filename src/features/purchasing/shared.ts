@@ -3,8 +3,10 @@ import type { StatusMeta } from '@/components/common/StatusBadge';
 import { moneySchema } from '@/utils/price';
 import { MAX_QTY, qtyText } from '@/features/inventory/shared';
 import { productNameError, productNameMaxError } from '@/features/catalog/productName';
+import { countRow, type CountDraft, type RowCount } from './receiptCount';
 import type {
   DeliveryMode,
+  GoodsReceiptLineInput,
   GoodsReceiptStatus,
   PurchaseRequestStatus,
   ShortResolutionKind,
@@ -222,8 +224,8 @@ export interface RequestFormInput {
 }
 export type RequestFormOutput = z.output<typeof requestFormSchema>;
 
-/** Dòng phiếu nhập kho trên form */
-export interface ReceiptLineDraft {
+/** Dòng phiếu nhập kho trên form: số giữ nguyên chữ đã gõ, tính và kiểm ở `receiptCount.ts` */
+export interface ReceiptLineDraft extends CountDraft {
   lineId: string;
   /** null khi dòng sản phẩm mới chưa ghi sổ */
   sku: string | null;
@@ -231,36 +233,40 @@ export interface ReceiptLineDraft {
   productName: string;
   attributesLabel: string;
   outstanding: number;
-  announced: string;
-  accepted: string;
-  defectKept: string;
-  returnedOnSpot: string;
   reason: string;
 }
 
-const count = (label: string) => qtyText(0, MAX_QTY, label);
+export const MAX_RECEIPT_REASON = 300;
+export const REASON_REQUIRED = 'Ghi lý do khi có hàng lỗi hoặc thiếu';
 
-/** Kiểm đếm: SL đạt + lỗi giữ lại + trả lại ngay không vượt SL NCC giao; có thiếu, lỗi, trả thì phải ghi lý do */
+/** Dòng sản phẩm mới chưa có SKU: gọi theo tên sản phẩm và giá trị phân loại */
+export const receiptLineName = (l: Pick<ReceiptLineDraft, 'sku' | 'productName' | 'attributesLabel'>) =>
+  l.sku ?? [l.productName, l.attributesLabel].filter(Boolean).join(' ');
+
+/** Lý do chưa đúng: thiếu lúc bắt buộc, hoặc dài quá */
+export const receiptReasonError = (l: Pick<ReceiptLineDraft, 'reason'>, c: RowCount): string | undefined => {
+  const text = l.reason.trim();
+  if (text.length > MAX_RECEIPT_REASON) return `Tối đa ${MAX_RECEIPT_REASON} ký tự`;
+  return c.needsReason && !text ? REASON_REQUIRED : undefined;
+};
+
+/** Kiểm một dòng theo `countRow` rồi đổi ra bốn số API nhận (Thiếu do BE tự tính từ bốn số này) */
 const receiptLineSchema = z
   .object({
     lineId: z.string(),
     outstanding: z.number(),
-    announced: count('SL NCC giao'),
-    accepted: count('SL đạt'),
-    defectKept: count('Lỗi, giữ lại'),
-    returnedOnSpot: count('Trả lại ngay'),
-    reason: z.string().trim().max(300, 'Tối đa 300 ký tự'),
+    announced: z.string(),
+    defect: z.string(),
+    returnedOnSpot: z.string(),
+    accepted: z.string(),
+    reason: z.string().trim().max(MAX_RECEIPT_REASON, `Tối đa ${MAX_RECEIPT_REASON} ký tự`),
   })
-  .superRefine((l, ctx) => {
-    const handled = l.accepted + l.defectKept + l.returnedOnSpot;
-    if (handled > l.announced) {
-      ctx.addIssue({ code: 'custom', path: ['accepted'], message: 'SL đạt + lỗi + trả lại vượt SL NCC giao' });
-    } else if (l.accepted + l.defectKept > l.outstanding) {
-      ctx.addIssue({ code: 'custom', path: ['accepted'], message: `Còn phải nhận ${l.outstanding}, SL đạt và lỗi vượt số này` });
-    }
-    if ((handled < l.announced || l.defectKept || l.returnedOnSpot) && !l.reason) {
-      ctx.addIssue({ code: 'custom', path: ['reason'], message: 'Ghi lý do khi có thiếu, lỗi hoặc trả lại' });
-    }
+  .transform((l, ctx): GoodsReceiptLineInput => {
+    const c = countRow(l);
+    for (const [key, message] of Object.entries(c.errors)) ctx.addIssue({ code: 'custom', path: [key], message });
+    if (c.needsReason && !l.reason) ctx.addIssue({ code: 'custom', path: ['reason'], message: REASON_REQUIRED });
+    if (c.announced === null || c.accepted === null || c.kept === null || c.returnedOnSpot === null) return z.NEVER;
+    return { lineId: l.lineId, announced: c.announced, accepted: c.accepted, defectKept: c.kept, returnedOnSpot: c.returnedOnSpot, reason: l.reason };
   });
 
 export const receiptFormSchema = z.object({
@@ -275,15 +281,6 @@ export interface ReceiptFormInput {
   lines: ReceiptLineDraft[];
 }
 export type ReceiptFormOutput = z.output<typeof receiptFormSchema>;
-
-/** Thiếu của một dòng đang nhập (chữ chưa hợp lệ coi là 0) */
-export function shortOfDraft(l: Pick<ReceiptLineDraft, 'announced' | 'accepted' | 'defectKept' | 'returnedOnSpot'>) {
-  const n = (s: string) => {
-    const v = Number(s.trim().replace(/[\s.,]/g, ''));
-    return Number.isInteger(v) && v >= 0 ? v : 0;
-  };
-  return Math.max(0, n(l.announced) - n(l.accepted) - n(l.defectKept) - n(l.returnedOnSpot));
-}
 
 /** Dòng đề nghị cần để biết dòng sản phẩm mới là cha mới hay thêm biến thể vào cha có sẵn, và đã có SKU chưa */
 export type RequestLineRef = { id: string; variantId: string | null; newProduct: { parentId: string | null } | null };
@@ -313,13 +310,10 @@ export interface NewProductPlan {
  * ghi sổ trước) thì không tạo nữa. Các dòng cùng tên cha gộp một nhóm, theo thứ tự trên phiếu.
  */
 export function newProductPlan(
-  lines: readonly Pick<ReceiptLineDraft, 'lineId' | 'sku' | 'isNew' | 'productName' | 'attributesLabel' | 'accepted' | 'defectKept'>[],
+  /** `received`: SL đạt + Giữ lại */
+  lines: readonly (Pick<ReceiptLineDraft, 'lineId' | 'sku' | 'isNew' | 'productName' | 'attributesLabel'> & { received: number })[],
   requestLines?: readonly RequestLineRef[],
 ): NewProductPlan {
-  const n = (s: string) => {
-    const v = Number(s.trim().replace(/[\s.,]/g, ''));
-    return Number.isInteger(v) && v > 0 ? v : 0;
-  };
   const refs = new Map((requestLines ?? []).map((l) => [l.id, l]));
   const groups = new Map<string, NewProductGroup>();
   for (const l of lines) {
@@ -332,7 +326,7 @@ export function newProductPlan(
       g = { name: l.productName, newParent: ref?.newProduct ? ref.newProduct.parentId === null : null, created: [], waiting: [] };
       groups.set(key, g);
     }
-    (n(l.accepted) + n(l.defectKept) > 0 ? g.created : g.waiting).push(label);
+    (l.received > 0 ? g.created : g.waiting).push(label);
   }
   const list = [...groups.values()];
   return {
@@ -354,7 +348,7 @@ export function newProductConfirmText(plan: NewProductPlan): string | null {
     const items = made.map((g) => `${g.name} (${g.created.join(', ')})${g.newParent === false ? ', thêm vào sản phẩm có sẵn' : ''}`);
     parts.push(`${head}: ${items.join('; ')}.`);
   } else {
-    parts.push('Chưa tạo sản phẩm mới nào: các dòng sản phẩm mới chưa có SL đạt hoặc lỗi, giữ lại.');
+    parts.push('Chưa tạo sản phẩm mới nào: các dòng sản phẩm mới chưa có SL đạt hoặc Giữ lại.');
   }
   const waiting = plan.groups.filter((g) => g.waiting.length);
   if (waiting.length) {
@@ -438,14 +432,14 @@ export function axisChoices(
 }
 
 /**
- * Phiếu vừa lập, mọi dòng còn 0: điền sẵn SL NCC giao và SL đạt bằng số còn phải nhận, người dùng chỉ sửa dòng lệch
+ * Phiếu vừa lập, mọi dòng còn 0: điền sẵn SL NCC giao bằng số còn phải nhận (SL đạt tự tính theo), người dùng chỉ sửa dòng lệch
  * (kiểm người bán KB3 3.7). Trả null khi phiếu đã có số đếm (không đè số người dùng đã lưu).
  */
 export function prefillFullDelivery(
-  lines: readonly Pick<ReceiptLineDraft, 'outstanding' | 'announced' | 'accepted' | 'defectKept' | 'returnedOnSpot'>[],
-): { announced: string; accepted: string }[] | null {
+  lines: readonly (CountDraft & { outstanding: number })[],
+): { announced: string }[] | null {
   const zero = (s: string) => Number(s.trim() || '0') === 0;
-  if (!lines.length || !lines.every((l) => zero(l.announced) && zero(l.accepted) && zero(l.defectKept) && zero(l.returnedOnSpot))) return null;
+  if (!lines.length || !lines.every((l) => zero(l.announced) && zero(l.accepted) && zero(l.defect) && zero(l.returnedOnSpot))) return null;
   if (!lines.some((l) => l.outstanding > 0)) return null;
-  return lines.map((l) => ({ announced: String(l.outstanding), accepted: String(l.outstanding) }));
+  return lines.map((l) => ({ announced: String(l.outstanding) }));
 }

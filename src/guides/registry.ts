@@ -317,23 +317,23 @@ export const GUIDES = {
   },
   'goods-receipt': {
     key: 'goods-receipt',
-    version: 1,
+    version: 2,
     title: 'Phiếu nhập kho',
     intro: [
       'Nhập số thực nhận cho từng dòng, ghi lý do lệch rồi nhập kho một lần.',
-      'Dòng có số lệch có vạch vàng ở mép trái và nhãn Lệch.',
+      'Dòng có hàng lỗi, thiếu hoặc chưa đúng có vạch vàng ở mép trái.',
     ],
     primaryAction: { label: 'Xem các dòng', target: 'gr-lines' },
     steps: [
       {
         target: 'gr-lines',
         title: 'Số thực nhận',
-        body: 'Ghi số NCC báo giao, số đạt, lỗi, giữ lại và trả tại chỗ. Thiếu được tính tự động.',
+        body: 'Ghi SL NCC giao theo phiếu giao, Hàng lỗi và phần trả ngay. SL đạt tự tính; đếm được ít hơn phiếu giao thì sửa SL đạt.',
       },
       {
         target: 'gr-reason',
         title: 'Ghi lý do lệch',
-        body: 'Có lỗi, trả tại chỗ hoặc thiếu thì ghi lý do cho dòng đó. Rê chuột vào nhãn Lệch để xem lệch gì.',
+        body: 'Có hàng lỗi hoặc thiếu thì ghi lý do cho dòng đó.',
       },
       {
         target: 'gr-actions',
