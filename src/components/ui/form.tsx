@@ -4,17 +4,49 @@ import {
   FormProvider,
   useFormContext,
   useFormState,
+  type Control,
   type ControllerProps,
   type FieldPath,
   type FieldValues,
+  type FormProviderProps,
 } from 'react-hook-form';
-import * as LabelPrimitive from '@radix-ui/react-label';
 import { Slot } from '@radix-ui/react-slot';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { HelpTip } from '@/components/common/HelpTip';
 
-const Form = FormProvider;
+/**
+ * Bấm gửi mà còn lỗi (kiểm ở form, hoặc BE trả về trước khi lượt gửi xong) thì cuộn tới ô lỗi đầu tiên. Chỉ theo
+ * `submitCount` để không giật con trỏ khi người dùng đang gõ. Lỗi đặt sau đó (callback của `mutate`) hay nằm ngoài
+ * react-hook-form thì nơi gọi tự gọi `focusFirstInvalid`.
+ */
+export function useFocusInvalidOnSubmit<T extends FieldValues>(control: Control<T>) {
+  const { submitCount, errors } = useFormState({ control });
+  const seen = React.useRef(submitCount);
+  React.useEffect(() => {
+    if (submitCount === seen.current) return;
+    seen.current = submitCount;
+    if (submitCount > 0 && Object.keys(errors).length) focusFirstInvalid();
+  }, [submitCount, errors]);
+}
+
+function FocusInvalidOnSubmit() {
+  useFocusInvalidOnSubmit(useFormContext().control);
+  return null;
+}
+
+function Form<TFieldValues extends FieldValues, TContext, TTransformedValues>({
+  children,
+  ...props
+}: FormProviderProps<TFieldValues, TContext, TTransformedValues>) {
+  return (
+    <FormProvider {...props}>
+      {children}
+      <FocusInvalidOnSubmit />
+    </FormProvider>
+  );
+}
 
 type FormFieldContextValue<
   TFieldValues extends FieldValues = FieldValues,
@@ -81,7 +113,7 @@ function FormLabel({
   className,
   hint,
   ...props
-}: React.ComponentProps<typeof LabelPrimitive.Root> & {
+}: React.ComponentProps<typeof Label> & {
   /** Gợi ý cách điền, hiện sau nút "?" cạnh nhãn (HelpTip) thay cho đoạn mô tả dưới ô (FE#131) */
   hint?: React.ReactNode;
 }) {
