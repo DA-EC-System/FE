@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { FormTextField } from '@/components/common/FormTextField';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,7 +22,8 @@ const text = z.string().max(PROFILE_MAX, `Tối đa ${PROFILE_MAX} ký tự`);
 const schema = z.object({
   // Để trống thì không gửi; có nhập thì kiểm như lúc đăng ký (commerio-backend#459)
   taxCode: z.union([z.literal(''), taxCodeSchema]),
-  address: text,
+  // Bắt buộc: onboarding tính bước Hồ sơ công ty là xong khi có địa chỉ (BE `companyProfileFilled`)
+  address: z.string().trim().min(1, 'Nhập địa chỉ đăng ký').max(PROFILE_MAX, `Tối đa ${PROFILE_MAX} ký tự`),
   responsibleName: text,
   responsibleAddress: text,
 });
@@ -67,10 +69,12 @@ interface ProfileFormProps {
   formId?: string;
   hideActions?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  /** Kiểm phần nhập ngoài form này (Thuế ở wizard) cùng lúc bấm gửi; trả false thì không lưu hồ sơ */
+  validateExtra?: () => boolean;
 }
 
 /** Form hồ sơ; wizard `/welcome` nhúng lại ở bước Hồ sơ công ty (FE#419, FE#468) và đọc lại tiến độ qua `onSaved` */
-export function ProfileForm({ profile, onSaved, formId, hideActions, onBusyChange }: ProfileFormProps) {
+export function ProfileForm({ profile, onSaved, formId, hideActions, onBusyChange, validateExtra }: ProfileFormProps) {
   const update = useUpdateCompanyProfile();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<CompanyProfileForm>({ resolver: zodResolver(schema), defaultValues: toProfileForm(profile) });
@@ -89,7 +93,7 @@ export function ProfileForm({ profile, onSaved, formId, hideActions, onBusyChang
     return () => onBusyChange?.(false);
   }, [pending, onBusyChange]);
 
-  const onSubmit = form.handleSubmit((v) => {
+  const save = (v: CompanyProfileForm) => {
     setError(null);
     update.mutate(toProfileBody(v, profile.version), {
       onSuccess: (saved) => {
@@ -102,6 +106,7 @@ export function ProfileForm({ profile, onSaved, formId, hideActions, onBusyChang
         if (problem?.code === 'version_conflict') {
           // Hook đã thay cache bằng bản mới; effect ở trên nạp ô chưa sửa, giữ phần đang sửa
           setError('Hồ sơ vừa được người khác sửa. Đã tải bản mới, phần bạn đang sửa vẫn giữ; xem lại rồi lưu lần nữa.');
+          focusFirstInvalid();
           return;
         }
         const fields = problem?.errors ?? {};
@@ -113,17 +118,25 @@ export function ProfileForm({ profile, onSaved, formId, hideActions, onBusyChang
           }
         }
         if (!hasField) setError(getErrorMessage(e));
+        focusFirstInvalid();
       },
     });
-  });
+  };
+  const onSubmit = (e: FormEvent) => {
+    // Kiểm cả hai phần trong một lần bấm để mọi ô thiếu cùng báo đỏ
+    const extraOk = validateExtra?.() ?? true;
+    void form.handleSubmit((v) => (extraOk ? save(v) : focusFirstInvalid()))(e);
+  };
 
   return (
     <Form {...form}>
       <form id={formId} onSubmit={onSubmit} noValidate className="grid max-w-2xl gap-4" data-testid="company-profile-form">
         {error && (
-          <AlertMessage severity="warning" onClose={() => setError(null)}>
-            {error}
-          </AlertMessage>
+          <div data-form-error className="outline-none">
+            <AlertMessage severity="warning" onClose={() => setError(null)}>
+              {error}
+            </AlertMessage>
+          </div>
         )}
         <Card className="gap-0 py-0">
           <div className="border-b px-4 py-3 text-sm font-semibold">Thông tin đăng ký</div>
@@ -152,6 +165,7 @@ export function ProfileForm({ profile, onSaved, formId, hideActions, onBusyChang
               control={control}
               name="address"
               label="Địa chỉ đăng ký"
+              required
               placeholder="Số nhà, đường, phường, quận, tỉnh"
               maxLength={PROFILE_MAX}
             />

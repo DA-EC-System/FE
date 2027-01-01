@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronsUpDown, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -247,7 +248,11 @@ export function VariationEditor({
           Ô trống vẫn tạo được; sản phẩm chưa &lsquo;Sẵn sàng&rsquo; tới khi đủ thực nhận mong muốn, cân nặng và kích thước gói.
         </p>
       )}
-      {shownError && <AlertMessage severity="error">{shownError}</AlertMessage>}
+      {shownError && (
+        <div data-field-error className="outline-none">
+          <AlertMessage severity="error">{shownError}</AlertMessage>
+        </div>
+      )}
     </div>
   );
 }
@@ -359,7 +364,10 @@ function AxisCard({
     <div className="grid gap-3 rounded-md border p-3" role="group" aria-label={label}>
       <div className="flex items-start gap-2">
         <div className="grid flex-1 gap-1.5">
-          <span className="text-sm font-medium">Tên thuộc tính biến thể {index + 1}</span>
+          <span className="text-sm font-medium">
+            Tên thuộc tính biến thể {index + 1}
+            <RequiredMark />
+          </span>
           <AxisNameCombobox
             axis={axis}
             attributes={attributes.filter((a) => !usedIds.includes(a.id))}
@@ -394,6 +402,7 @@ function AxisCard({
       <div className="grid gap-1.5">
         <label htmlFor={inputId} className="text-sm font-medium">
           Giá trị
+          <RequiredMark />
         </label>
         <div
           className={cn(
@@ -421,6 +430,7 @@ function AxisCard({
             placeholder={axis.values.length ? 'Thêm giá trị…' : 'Gõ giá trị rồi Enter, vd Đen'}
             aria-label={`Thêm giá trị cho ${label}`}
             aria-invalid={Boolean(valuesError || typedError) || undefined}
+            aria-required
             className="h-7 min-w-32 flex-1 border-0 px-1 shadow-none focus-visible:ring-0"
             onChange={(e) => {
               setTyped(e.target.value);
@@ -447,7 +457,7 @@ function AxisCard({
           </div>
         )}
         {serverErrors.map((m) => (
-          <p key={m} className="text-sm text-destructive">
+          <p key={m} data-field-error className="text-sm text-destructive outline-none">
             {m}
           </p>
         ))}
@@ -513,6 +523,7 @@ function AxisNameCombobox({ axis, attributes, allowed, loading, invalid, onPick,
           role="combobox"
           aria-expanded={open}
           aria-invalid={invalid || undefined}
+          aria-required
           className={cn('w-full justify-between font-normal', !axis.name && 'text-muted-foreground')}
         >
           <span className="truncate">{axis.name || 'Chọn hoặc gõ tên, vd Màu sắc'}</span>

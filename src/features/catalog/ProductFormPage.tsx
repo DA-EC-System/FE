@@ -52,6 +52,7 @@ import { conflictCurrent } from '@/features/identity/shared';
 import { useAuth } from '@/hooks/useAuth';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useCan } from '@/hooks/usePermission';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/router/routes';
 import { PERMISSIONS } from '@/utils/permissions';
@@ -554,7 +555,7 @@ export function ProductFormPage() {
         setAxisErrorsFromServer([]);
         const problem = draftError(draft);
         setVariantsError(problem);
-        if (problem) return;
+        if (problem) return focusFirstInvalid();
         // Xuất xứ, thương hiệu, thông số, giá và cân nặng từng variant điền ngay lúc tạo (Documents/21 §5.5)
         const { originCountry, brand, ...createValues } = values;
         const created = await createMut.mutateAsync({
@@ -619,6 +620,8 @@ export function ProductFormPage() {
         }
       }
     } catch (e) {
+      // Lỗi ảnh, thuộc tính, biến thể nằm ngoài react-hook-form nên tự đưa tới ô lỗi; không có ô thì tới thông báo đầu trang
+      focusFirstInvalid();
       const latest = conflictCurrent<ProductDetail>(e);
       if (problemCode(e) === 'version_conflict' && latest) {
         load(latest);
@@ -637,6 +640,11 @@ export function ProductFormPage() {
       }
       if (!applyFieldErrors(e)) setError(problemMessage(e));
     }
+  }, () => {
+    // Thiếu tên hay danh mục thì vẫn báo luôn lỗi biến thể, người dùng thấy đủ chỗ phải sửa trong một lần bấm
+    if (!isNew) return;
+    setSubmitted(true);
+    setVariantsError(draftError(draft));
   });
 
   // Hỏi lại khi rời trang hoặc rời tab mà còn chưa lưu (FE#459, cùng cách FE#319): nút "Lưu" ở tab Nội bộ, "Lưu
@@ -1086,9 +1094,9 @@ export function ProductFormPage() {
           </AlertMessage>
         )}
         {error && (
-          <AlertMessage severity="warning" className="mb-4">
-            {error}
-          </AlertMessage>
+          <div data-form-error className="mb-4 outline-none">
+            <AlertMessage severity="warning">{error}</AlertMessage>
+          </div>
         )}
 
         {product && (
@@ -1156,6 +1164,7 @@ export function ProductFormPage() {
                   control={control}
                   name="name"
                   label="Tên sản phẩm"
+                  required={!readOnly}
                   autoFocus={isNew}
                   readOnly={readOnly}
                   counter={productNameCounter(watched.name ?? '')}
@@ -1166,7 +1175,7 @@ export function ProductFormPage() {
                 name="groupId"
                 render={({ field }) => (
                   <FormItem id={GROUP_FIELD_ID} className="rounded-md">
-                    <FormLabel>Danh mục sản phẩm</FormLabel>
+                    <FormLabel required={!readOnly}>Danh mục sản phẩm</FormLabel>
                     <FormControl
                       aria-describedby={
                         [
@@ -1185,6 +1194,7 @@ export function ProductFormPage() {
                         loading={groupsQuery.isLoading}
                         disabled={readOnly}
                         invalid={Boolean(form.formState.errors.groupId)}
+                        required
                         canCreate={can(PERMISSIONS.productManage) || can(PERMISSIONS.catalogSetup)}
                       />
                     </FormControl>
@@ -1407,7 +1417,11 @@ export function ProductFormPage() {
                       }
                     />
                   </div>
-                  {variantsError && <AlertMessage severity="error">{variantsError}</AlertMessage>}
+                  {variantsError && (
+                    <div data-field-error className="outline-none">
+                      <AlertMessage severity="error">{variantsError}</AlertMessage>
+                    </div>
+                  )}
                   {leave.waiting && <AlertMessage severity="info">Đang lưu nốt các ô vừa sửa, xong sẽ tự chuyển trang.</AlertMessage>}
                 </div>
               )}

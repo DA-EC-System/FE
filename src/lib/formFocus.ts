@@ -30,10 +30,25 @@ let timer = 0;
  */
 export function focusFirstInvalid() {
   window.clearTimeout(timer);
-  timer = window.setTimeout(() => {
-    const root: ParentNode = [...document.querySelectorAll<HTMLElement>(OPEN_DIALOG)].at(-1) ?? document;
+  const started = Date.now();
+  let waited = false;
+  const run = () => {
+    const dialogs = [...document.querySelectorAll<HTMLElement>(OPEN_DIALOG)];
+    // Gửi từ hộp xác nhận: chờ hộp đóng hẳn, vì lúc gỡ hộp Radix trả con trỏ về nút đã mở hộp
+    if (dialogs.some((d) => d.dataset.state === 'closed') && Date.now() - started < 1000) {
+      waited = true;
+      timer = window.setTimeout(run, 50);
+      return;
+    }
+    if (waited) {
+      waited = false;
+      timer = window.setTimeout(run, 50);
+      return;
+    }
+    const root: ParentNode = dialogs.filter((d) => d.dataset.state !== 'closed').at(-1) ?? document;
     const first = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].find(visible);
     const el = first(INVALID) ?? first('[data-form-error]');
     if (el) focusElement(el);
-  }, 0);
+  };
+  timer = window.setTimeout(run, 0);
 }

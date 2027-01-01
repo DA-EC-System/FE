@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CircleCheck, LogOut, RefreshCw } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
@@ -13,6 +13,7 @@ import { useShop } from '@/api/shops.api';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
 import { useAuth, useLogout } from '@/hooks/useAuth';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { ROUTES } from '@/router/routes';
 import type { Onboarding } from '@/types/onboarding';
 import { ProfileForm } from '@/features/company/CompanyProfilePage';
@@ -356,18 +357,11 @@ function ProfileStep({ onSaved, onBusyChange }: { onSaved: () => void; onBusyCha
   if (profile.isPending || !tax) return <Skeleton className="h-64 w-full" />;
   if (profile.isError) return <AlertMessage severity="error">{problemMessage(profile.error)}</AlertMessage>;
 
-  // Ô thuế sai thì không lưu cả hồ sơ: chặn submit của form hồ sơ trước khi react-hook-form nhận
-  const checkTax = (e: FormEvent) => {
+  // Ô thuế sai thì không lưu cả hồ sơ; form hồ sơ gọi hàm này lúc bấm gửi rồi tự đưa tới ô lỗi đầu tiên của cả hai phần
+  const checkTax = () => {
     const out = taxPayloads(tax, currentRules);
-    if (out.ok) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setTaxErrors(out.errors);
-    const first = Object.keys(out.errors)[0];
-    // Ô lỗi mới có `aria-invalid` sau lần vẽ kế: đặt con trỏ sau khi React vẽ xong
-    setTimeout(() => {
-      document.querySelector<HTMLElement>(`[data-testid="tax-section"] ${first === 'regime' ? 'fieldset' : '[aria-invalid="true"]'}`)?.focus();
-    }, 0);
+    setTaxErrors(out.ok ? {} : out.errors);
+    return out.ok;
   };
 
   const saveTax = async () => {
@@ -386,6 +380,7 @@ function ProfileStep({ onSaved, onBusyChange }: { onSaved: () => void; onBusyCha
       // Wizard không có bước duyệt (Thành 09/12/2026); BE vẫn có thể dừng ở chờ duyệt nếu người gọi không tự duyệt được
       if (results.some((c) => c.status !== 'active')) {
         setTaxFailure('Đã lưu nhưng cấu hình thuế đang chờ duyệt nên chưa áp dụng. Xem ở Tài chính › Cấu hình phí sàn và thuế.');
+        focusFirstInvalid();
         return;
       }
       onSaved();
@@ -394,16 +389,26 @@ function ProfileStep({ onSaved, onBusyChange }: { onSaved: () => void; onBusyCha
       setTaxFailure(
         p?.code === 'config_pending' ? 'Đang có một bản cấu hình thuế chờ duyệt. Xem ở Tài chính › Cấu hình phí sàn và thuế.' : `Chưa lưu được thuế. ${problemMessage(e)}`,
       );
+      focusFirstInvalid();
     }
   };
 
   return (
-    <div className="grid gap-4" onSubmitCapture={checkTax}>
-      <ProfileForm profile={profile.data} onSaved={() => void saveTax()} formId={PROFILE_FORM_ID} hideActions onBusyChange={onFormBusy} />
+    <div className="grid gap-4">
+      <ProfileForm
+        profile={profile.data}
+        onSaved={() => void saveTax()}
+        formId={PROFILE_FORM_ID}
+        hideActions
+        onBusyChange={onFormBusy}
+        validateExtra={checkTax}
+      />
       {taxFailure && (
-        <AlertMessage severity="error" alert>
-          {taxFailure}
-        </AlertMessage>
+        <div data-form-error className="outline-none">
+          <AlertMessage severity="error" alert>
+            {taxFailure}
+          </AlertMessage>
+        </div>
       )}
       <TaxSection
         values={tax}

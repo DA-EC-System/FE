@@ -116,7 +116,11 @@ export function SizeChartField({ value, onChange, onBusyChange, disabled, error 
           JPG hoặc PNG, một ảnh dùng chung cho mọi SKU. Ảnh lớn hơn 1 MB tự nén trước khi tải.
         </p>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p data-field-error className="text-sm text-destructive outline-none">
+          {error}
+        </p>
+      )}
       {problem && (
         <AlertMessage severity="warning" onClose={() => setProblem(null)}>
           {problem}
