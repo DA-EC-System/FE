@@ -188,6 +188,7 @@ export function NewProductFields({ line, name, index, errors, disabled, onChange
             <Starred>
               <GroupCombobox
                 value={line.groupId}
+                required
                 onChange={(v) => onChange({ groupId: v })}
                 groups={groupsQuery.data ?? []}
                 loading={groupsQuery.isLoading}

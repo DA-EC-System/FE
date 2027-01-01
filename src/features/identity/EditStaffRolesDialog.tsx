@@ -71,10 +71,7 @@ export function EditStaffRolesDialog({ member, roles, onClose, onDone }: EditSta
     <Dialog open={Boolean(member)} onOpenChange={(next) => !next && !setRoles.isPending && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            Đổi vai trò
-            <RequiredMark />
-          </DialogTitle>
+          <DialogTitle>Đổi vai trò</DialogTitle>
           {current && (
             <DialogDescription>
               <strong className="text-foreground">{current.fullName}</strong> · {current.email}
@@ -82,6 +79,10 @@ export function EditStaffRolesDialog({ member, roles, onClose, onDone }: EditSta
           )}
         </DialogHeader>
         {error && <AlertMessage severity="warning">{error}</AlertMessage>}
+        <span className="-mb-2 text-sm font-medium">
+          Vai trò
+          <RequiredMark />
+        </span>
         <div
           // Có lỗi thì cho focus cả khung: ô đầu có thể đang khoá
           tabIndex={fieldError ? -1 : undefined}

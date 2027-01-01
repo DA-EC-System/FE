@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useFieldArray, useForm, useWatch, type Control, type Resolver } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { ArrowLeft, PackagePlus, Plus, Save, Trash2, Undo2, X } from 'lucide-react';
@@ -230,8 +230,7 @@ export function PurchaseRequestPage() {
     defaultValues: { supplierId: '', note: '', lines: [] },
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines', keyName: 'key' });
-  // Hàm nhận Control không có kiểu đầu ra của schema: ép kiểu
-  useFocusInvalidOnSubmit(control as unknown as Control<RequestFormInput>);
+  useFocusInvalidOnSubmit(control);
   const lines = useWatch({ control, name: 'lines' }) ?? [];
   const supplierId = useWatch({ control, name: 'supplierId' });
 

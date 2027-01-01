@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useFieldArray, useForm, type Control } from 'react-hook-form';
+import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Undo2 } from 'lucide-react';
@@ -127,8 +127,7 @@ function CreateReturnDialog({
   });
   const { fields } = useFieldArray({ control: form.control, name: 'lines' });
   const [error, setError] = useState<string | null>(null);
-  // Form có transform: ép về kiểu ô nhập, hook chỉ đọc submitCount và errors
-  useFocusInvalidOnSubmit(form.control as unknown as Control<CreateReturnInputForm>);
+  useFocusInvalidOnSubmit(form.control);
 
   useEffect(() => create.reset(), []); // eslint-disable-line react-hooks/exhaustive-deps
 

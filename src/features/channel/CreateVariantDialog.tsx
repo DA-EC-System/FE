@@ -97,6 +97,7 @@ export function CreateVariantDialog({ shopId, remote, siblings, onClose }: Creat
           <Label htmlFor="create-variant-group" required>Danh mục sản phẩm</Label>
           <GroupCombobox
             id="create-variant-group"
+            required
             value={groupId}
             onChange={(v) => {
               setGroupId(v);

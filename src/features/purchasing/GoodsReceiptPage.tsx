@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
-import { useFieldArray, useForm, useWatch, type Control, type Resolver } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { ArrowLeft, Save } from 'lucide-react';
@@ -131,8 +131,7 @@ export function GoodsReceiptPage() {
     defaultValues: { deliveryMode: 'waiting', note: '', lines: [] },
   });
   const { fields } = useFieldArray({ control, name: 'lines', keyName: 'key' });
-  // Hàm nhận Control không có kiểu đầu ra của schema: ép kiểu
-  useFocusInvalidOnSubmit(control as unknown as Control<ReceiptFormInput>);
+  useFocusInvalidOnSubmit(control);
   const lines = useWatch({ control, name: 'lines' }) ?? [];
   const deliveryMode = useWatch({ control, name: 'deliveryMode' });
 
