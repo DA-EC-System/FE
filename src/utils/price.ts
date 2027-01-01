@@ -11,26 +11,38 @@ export const MONEY_NEGATIVE_ERROR = 'Số tiền không được âm';
 export type MoneyParse = { ok: true; value: number | null } | { ok: false; error: string };
 
 /**
+ * Đọc số nguyên không âm có dấu ngăn nghìn, dùng chung cho ô tiền và ô số lượng: "1500", "1.500", "1,500", "1 500". Trống
+ * là `null`. Dấu không đúng chỗ ngăn nghìn ("150.5", "1.5") là `undefined`: bỏ dấu đi thì số bị nhân lên mà không ai hay.
+ */
+export function parseGroupedInteger(raw: string): number | null | undefined {
+  const compact = raw.replace(/\s/g, '');
+  if (!compact) return null;
+  if (!/^(\d+|\d{1,3}(\.\d{3})+|\d{1,3}(,\d{3})+)$/.test(compact)) return undefined;
+  const value = Number(compact.replace(/[.,]/g, ''));
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+/**
  * Hàm đọc số tiền dùng chung (FE#385). Tiền là số nguyên đồng.
  * Nhận "1500000", "1.500.000", "1,500,000" (một loại dấu, mỗi nhóm đủ 3 chữ số), bỏ khoảng trắng và hậu tố "đ"/"₫".
  * Chuỗi mơ hồ ("150.5", "1.500.000,50", "1.500,000", "15.00.000") báo lỗi, không đoán. Ô trống là null.
  */
 export function parseMoney(raw: string): MoneyParse {
-  const compact = raw.replace(/\s/g, '').replace(/(đ|₫)$/i, '');
-  if (!compact) return { ok: true, value: null };
-  if (/^-/.test(compact) && /^-[\d.,]+$/.test(compact)) return { ok: false, error: MONEY_NEGATIVE_ERROR };
-  let digits: string;
-  if (/^\d+$/.test(compact)) digits = compact;
-  else if (/^\d{1,3}(\.\d{3})+$/.test(compact) || /^\d{1,3}(,\d{3})+$/.test(compact)) digits = compact.replace(/[.,]/g, '');
-  else return { ok: false, error: MONEY_FORMAT_ERROR };
-  const value = Number(digits);
-  if (!Number.isSafeInteger(value)) return { ok: false, error: MONEY_FORMAT_ERROR };
-  return { ok: true, value };
+  const text = raw.replace(/\s*(đ|₫)\s*$/i, '');
+  if (/^-[\d.,]+$/.test(text.replace(/\s/g, ''))) return { ok: false, error: MONEY_NEGATIVE_ERROR };
+  const value = parseGroupedInteger(text);
+  return value === undefined ? { ok: false, error: MONEY_FORMAT_ERROR } : { ok: true, value };
 }
 
 /** Số tiền để điền sẵn vào ô nhập: "1.500.000", không có ký hiệu đồng */
 export const formatMoneyInput = (value: number | null | undefined) =>
   value === null || value === undefined ? '' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value);
+
+/** Chữ trong ô tiền về dạng có ngăn nghìn; chữ không đọc được thì giữ nguyên để báo lỗi */
+export const formatMoneyText = (raw: string) => {
+  const parsed = parseMoney(raw);
+  return parsed.ok ? formatMoneyInput(parsed.value) : raw;
+};
 
 /** Ô tiền trong form (zod): bắt buộc nhập, trong khoảng [min, max] */
 export const moneySchema = ({ label, min = 0, max }: { label: string; min?: number; max: number }) =>

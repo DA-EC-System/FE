@@ -333,6 +333,7 @@ export function ProductDraftPage() {
           );
         },
         edit: {
+          money: key === 'targetNetPrice' || key === 'standardPrice',
           raw: (r) => factsOf(r)[key],
           parse: (raw) => parseFact(key, raw),
           readOnly: (r) => rowReadOnly(r) || (key === 'minQty' && !canMinQty ? 'Cần quyền chỉnh ngưỡng tồn' : false),

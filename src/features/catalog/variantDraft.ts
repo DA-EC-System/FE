@@ -1,4 +1,5 @@
 import { isMeasureField, parseMeasure } from '@/utils/measure';
+import { parseMoney } from '@/utils/price';
 import { renderSku, valueCode } from '@/utils/sku';
 import type { Attribute, ProductAxis, ProductSettings, VariantFacts } from '@/types/catalog';
 import { cartesian } from './shared';
@@ -47,19 +48,20 @@ const PRICE_MAX = 1_000_000_000;
 
 /**
  * Một ô số: trống là chưa có. Cân nặng, cạnh theo `parseMeasure` như PATCH …/variants/:variantId (§17.2,
- * commerio-backend#434): tối đa 50 kg, 2 m, chỉ nhận chữ số ("0,25" không thành 25 g). Giá bỏ dấu chấm, phẩy, khoảng
- * trắng phân cách nghìn, phải là số nguyên dương
+ * commerio-backend#434): tối đa 50 kg, 2 m, chỉ nhận chữ số ("0,25" không thành 25 g). Giá đọc bằng
+ * `parseMoney`, phải là số nguyên dương
  */
 export function parseFact(key: FactKey, raw: string | undefined): { value: number | null; error?: string } {
   if (isMeasureField(key)) {
     const m = parseMeasure(key, raw ?? '');
     return m.ok ? { value: m.value } : { value: null, error: m.error };
   }
-  const text = (raw ?? '').trim().replace(/[.,\s]/g, '');
-  if (!text) return { value: null };
-  if (!/^\d+$/.test(text) || Number(text) <= 0) return { value: null, error: 'Số nguyên dương' };
-  if (Number(text) > PRICE_MAX) return { value: null, error: 'Giá quá lớn' };
-  return { value: Number(text) };
+  const price = parseMoney(raw ?? '');
+  if (!price.ok) return { value: null, error: price.error };
+  if (price.value === null) return { value: null };
+  if (price.value <= 0) return { value: null, error: 'Số nguyên dương' };
+  if (price.value > PRICE_MAX) return { value: null, error: 'Giá quá lớn' };
+  return { value: price.value };
 }
 
 /** Số của một variant và lỗi theo ô; kích thước phải đủ ba cạnh hoặc bỏ trống cả ba */

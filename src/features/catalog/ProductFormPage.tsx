@@ -888,6 +888,7 @@ export function ProductFormPage() {
     className: field === 'standardPrice' || field === 'targetNetPrice' ? 'min-w-32' : 'min-w-20',
     render: (v) => (v[field] === null || v[field] === undefined ? <span className="text-muted-foreground">—</span> : show(v[field]!)),
     edit: {
+      money: field === 'standardPrice' || field === 'targetNetPrice',
       raw: (v) => (v[field] === null || v[field] === undefined ? '' : String(v[field])),
       parse: (raw) => parseVariantField(field, raw),
       readOnly: (v) =>

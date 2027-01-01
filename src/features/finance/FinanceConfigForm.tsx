@@ -13,8 +13,10 @@ import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
 import { focusFirstInvalid } from '@/lib/formFocus';
 import type { ConfigKind, CreateFinanceConfig, FinanceConfig } from '@/types/finance';
+import { MoneyInput } from '@/components/common/MoneyInput';
+import { UnitInput } from '@/components/common/UnitInput';
 import { HelpTip } from '@/components/common/HelpTip';
-import { CONFIG_KINDS, PAYLOAD_FIELDS, PAYLOAD_HINTS, REGIMES, todayVn, validateConfig } from './lifecycleShared';
+import { CONFIG_KINDS, OPTIONAL_PAYLOAD, PAYLOAD_FIELDS, PAYLOAD_HINTS, REGIMES, isPctField, payloadFromText, payloadToText, todayVn, validateConfig } from './lifecycleShared';
 import { shopDisplayName } from '@/features/channel/shopList';
 
 const selectClass = 'h-10 w-full rounded-md border bg-background px-3 text-sm';
@@ -25,19 +27,16 @@ export function FinanceConfigForm({ existing, correction = false, initialKind, i
   const editing = Boolean(existing && !correction); const [kind, setKind] = useState<ConfigKind>(existing?.kind ?? initialKind ?? 'fee');
   const [shopId, setShopId] = useState(existing?.shopId ?? initialShopId ?? ''); const [effectiveFrom, setFrom] = useState(existing?.effectiveFrom ?? todayVn());
   const [retroactiveFrom, setRetroactiveFrom] = useState(existing?.effectiveFrom ?? todayVn());
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(existing?.payload ?? {}).map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : String(value)])));
+  const [values, setValues] = useState<Record<string, string>>(() => payloadToText(existing?.payload));
   const [errors, setErrors] = useState<Record<string, string>>({}); const [error, setError] = useState('');
   const shops = useShops({ enabled: useCan()(PERMISSIONS.shopView) });
   const save = useFinanceWrite<FinanceConfig, CreateFinanceConfig | { version: number; payload: Record<string, unknown>; effectiveFrom: string }>(editing ? 'put' : 'post', editing ? `/finance/configs/${existing!.id}` : '/finance/configs');
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setError('');
-    const payload = Object.fromEntries(Object.keys(PAYLOAD_FIELDS[kind]).map((key) => {
-      const value = values[key] ?? '';
-      return [key, key === 'regime' ? value : key === 'milestones' ? (value.trim() ? value.split(',').map((v) => v.trim() ? Number(v) : NaN) : []) : value.trim() ? Number(value) : NaN];
-    }));
+    const { payload, errors: textErrors } = payloadFromText(kind, values, existing?.payload);
     const input: CreateFinanceConfig = { kind, ...(kind === 'fee' ? { shopId } : {}), payload, effectiveFrom,
       ...(correction ? { isCorrection: true, supersedesId: existing!.id, retroactiveFrom } : {}) };
-    const next = validateConfig(input, correction ? existing!.effectiveFrom : null); setErrors(next); if (Object.keys(next).length) { focusFirstInvalid(); return; }
+    const next = { ...validateConfig(input, correction ? existing!.effectiveFrom : null), ...textErrors }; setErrors(next); if (Object.keys(next).length) { focusFirstInvalid(); return; }
     try { const result = await save.mutateAsync(editing ? { version: existing!.version, payload, effectiveFrom } : input); toast.success('Đã lưu bản nháp'); onSaved(result); }
     catch (e) { setError(problemMessage(e)); setErrors(getProblem(e)?.errors ?? {}); focusFirstInvalid(); }
   };
@@ -48,9 +47,10 @@ export function FinanceConfigForm({ existing, correction = false, initialKind, i
     {kind === 'fee' && <div><Label htmlFor="config-shop" required>Gian hàng</Label><select id="config-shop" aria-required aria-invalid={Boolean(errors.shopId) || undefined} className={selectClass} value={shopId} disabled={Boolean(existing) || shops.isLoading} onChange={(e) => setShopId(e.target.value)}><option value="">{shops.isLoading ? 'Đang tải gian hàng…' : 'Chọn gian hàng'}</option>{(shops.data?.items ?? []).map((s) => <option value={s.id} key={s.id}>{shopDisplayName(s)}</option>)}</select>{errors.shopId && <p className="text-sm text-destructive">{errors.shopId}</p>}</div>}
     <div><Label htmlFor="effective-from" required={!correction}>Ngày hiệu lực</Label><Input id="effective-from" type="date" aria-required={!correction || undefined} aria-invalid={Boolean(errors.effectiveFrom) || undefined} value={effectiveFrom} disabled={correction} onChange={(e) => setFrom(e.target.value)} />{correction && <p className="text-xs text-muted-foreground">Phiên bản điều chỉnh giữ nguyên ngày hiệu lực của phiên bản bị điều chỉnh.</p>}{errors.effectiveFrom && <p className="text-destructive">{errors.effectiveFrom}</p>}</div>
     {correction && <div><Label htmlFor="retroactive-from" required>Điều chỉnh hồi tố từ ngày</Label><Input id="retroactive-from" type="date" aria-required aria-invalid={Boolean(errors.retroactiveFrom) || undefined} value={retroactiveFrom} onChange={(e) => setRetroactiveFrom(e.target.value)} />{errors.retroactiveFrom && <p className="text-destructive">{errors.retroactiveFrom}</p>}</div>}
-    {Object.entries(PAYLOAD_FIELDS[kind]).map(([key, label]) => <div key={key}><div className="flex items-center gap-1"><Label htmlFor={`payload-${key}`} required={key !== 'milestones'}>{label}</Label>{PAYLOAD_HINTS[key] && <HelpTip topic={label} content={PAYLOAD_HINTS[key]} />}</div>
+    {Object.entries(PAYLOAD_FIELDS[kind]).map(([key, label]) => <div key={key}><div className="flex items-center gap-1"><Label htmlFor={`payload-${key}`} required={!OPTIONAL_PAYLOAD.has(key)}>{label}</Label>{PAYLOAD_HINTS[key] && <HelpTip topic={label} content={PAYLOAD_HINTS[key]} />}</div>
       {key === 'regime' ? <select id={`payload-${key}`} aria-required aria-invalid={Boolean(errors[`payload.${key}`]) || undefined} className={selectClass} value={values[key] ?? ''} onChange={(e) => setValues({ ...values, [key]: e.target.value })}><option value="">Chọn loại hình kinh doanh</option>{Object.entries(REGIMES).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select>
-        : <Input id={`payload-${key}`} inputMode="decimal" aria-required={key !== 'milestones' || undefined} aria-invalid={Boolean(errors[`payload.${key}`]) || undefined} value={values[key] ?? ''} onChange={(e) => setValues({ ...values, [key]: e.target.value })} />}
+        : isPctField(key) || key === 'milestones' ? <UnitInput id={`payload-${key}`} unit={key === 'milestones' ? 'đ' : '%'} inputMode="decimal" aria-required={!OPTIONAL_PAYLOAD.has(key) || undefined} aria-invalid={Boolean(errors[`payload.${key}`]) || undefined} value={values[key] ?? ''} onChange={(e) => setValues({ ...values, [key]: e.target.value })} />
+        : <MoneyInput id={`payload-${key}`} className="text-left" aria-required={!OPTIONAL_PAYLOAD.has(key) || undefined} aria-invalid={Boolean(errors[`payload.${key}`]) || undefined} value={values[key] ?? ''} onChange={(text) => setValues({ ...values, [key]: text })} />}
       {errors[`payload.${key}`] && <p className="text-sm text-destructive">{errors[`payload.${key}`]}</p>}</div>)}
     {kind === 'fee' && <p className="text-xs text-muted-foreground">Các khoản phí sàn hạch toán vào chi phí bán hàng (TK 641 theo Thông tư 200, TK 6421 theo Thông tư 133).</p>}
     {error && <div data-form-error><AlertMessage severity="error">{error}</AlertMessage></div>}

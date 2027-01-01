@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateConfig, bankRefSchema, formatPayloadValue, payloadSummary, PAYLOAD_SCHEMAS } from './lifecycleShared';
+import { validateConfig, bankRefSchema, formatPayloadValue, payloadFromText, payloadSummary, payloadToText, PAYLOAD_SCHEMAS } from './lifecycleShared';
 import { feeConfigMachine } from '@/lib/machines/feeConfig';
 import { resolveBlock, settlementMachine } from '@/lib/machines/settlement';
 import { PERMISSIONS as P } from '@/utils/permissions';
@@ -48,5 +48,26 @@ describe('D4.2 chốt lệch', () => {
   it('chốt cần lý do; điều chỉnh mới mở lại mismatch', () => {
     expect(settlementMachine.check('mismatch', 'resolve', { actor: admin })).toMatchObject({ ok: false, code: 'reason_required' });
     expect(settlementMachine.check('resolved', 'new_adjust')).toMatchObject({ ok: true, to: 'mismatch' });
+  });
+});
+
+describe('đọc ô của form cấu hình', () => {
+  const fee = { fixedPct: '14', transactionPct: '6', servicePct: '0', optionalPct: '0,5', perItemFee: '3.000', returnFee: '5.000' };
+  it('"3.000" là 3.000 đồng, không phải 3 đồng; "0,5" là 0,5%', () => {
+    const { payload, errors } = payloadFromText('fee', fee);
+    expect(errors).toEqual({});
+    expect(payload).toEqual({ fixedPct: 14, transactionPct: 6, servicePct: 0, optionalPct: 0.5, perItemFee: 3000, returnFee: 5000 });
+  });
+  it('sửa bản có phí mỗi món, làm tròn, hoa hồng theo danh mục: lưu lại không mất trường nào', () => {
+    const saved = { fixedPct: 14, transactionPct: 6, servicePct: 0, optionalPct: 0, perItemFee: 3000, returnFee: 0, roundStep: 1000, roundEnding: 0, categoryRates: [{ externalCategoryId: '1', path: 'Áo', fixedPct: 10 }] };
+    expect(payloadFromText('fee', payloadToText(saved), saved)).toEqual({ payload: saved, errors: {} });
+  });
+  it('số mơ hồ thì báo lỗi', () => {
+    expect(payloadFromText('fee', { ...fee, returnFee: '150.5' }).errors).toHaveProperty(['payload.returnFee']);
+  });
+  it('ngưỡng doanh thu cách nhau bằng chấm phẩy; đọc lại đúng', () => {
+    const saved = { vatPct: 1, pitPct: 0.5, outputVatPct: 0, milestones: [500_000_000, 3_000_000_000] };
+    expect(payloadFromText('tax_rules', payloadToText(saved)).payload).toEqual(saved);
+    expect(payloadFromText('tax_rules', { ...payloadToText(saved), milestones: '500,000,000' }).payload.milestones).toEqual([500_000_000]);
   });
 });

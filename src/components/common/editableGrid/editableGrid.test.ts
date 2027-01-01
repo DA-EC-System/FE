@@ -228,6 +228,8 @@ describe('parseCell', () => {
     expect(parseCell('  ')).toEqual({ ok: true, value: null });
     expect(parseCell('199.000')).toEqual({ ok: true, value: 199000 });
     expect(parseCell('1 200')).toEqual({ ok: true, value: 1200 });
+    // Dấu sai chỗ ngăn nghìn: báo lỗi, không thành 15
+    expect(parseCell('1.5').ok).toBe(false);
   });
 
   it('số âm, số 0, chữ, số thập phân là sai; vượt giới hạn báo câu riêng', () => {

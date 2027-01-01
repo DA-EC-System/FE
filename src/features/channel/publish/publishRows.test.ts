@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChannelListing, PriceQuoteRow, ProductListingRow } from '@/types/shop';
-import { feePct, initialSelection, isOnPlatform, priceNote, priceRange, priceView, rowBlocker, selectedPlatforms, shopSummary, stockToPushText } from './publishRows';
+import { belowFloorText, feePct, initialSelection, isOnPlatform, priceNote, priceRange, priceView, rowBlocker, selectedPlatforms, shopSummary, stockToPushText } from './publishRows';
 
 const row = (over: Partial<ProductListingRow> = {}): ProductListingRow =>
   ({
@@ -130,16 +130,24 @@ describe('stockToPushText (§18.9 R3)', () => {
 });
 
 describe('priceNote', () => {
-  const std = 1_234_567;
-  const from = std.toLocaleString('vi-VN');
-  it('trùng giá chuẩn hoặc thiếu số thì không ghi', () => {
-    expect(priceNote({ price: std, priceSource: 'standard' }, std)).toBeNull();
-    expect(priceNote({ price: null, priceSource: 'standard' }, std)).toBeNull();
-    expect(priceNote({ price: 1_240_000, priceSource: 'standard' }, null)).toBeNull();
+  const v = { standardPrice: 100_000, targetNetPrice: 120_000 };
+  const num = (n: number) => n.toLocaleString('vi-VN');
+  it('giá bộ lọc nêu giá muốn thực nhận, không nêu giá chuẩn (174.000 tính từ 120.000)', () => {
+    expect(priceNote({ price: 174_000, priceSource: 'shop' }, v)).toBe(`Từ giá muốn thực nhận ${num(120_000)}, cộng phí và thuế`);
+    expect(priceNote({ price: 174_000, priceSource: 'shop' }, { ...v, targetNetPrice: null })).toBe('Tính theo phí và thuế của gian hàng');
   });
-  it('ghi theo nguồn giá', () => {
-    expect(priceNote({ price: 1_240_000, priceSource: 'standard' }, std)).toBe(`Làm tròn từ ${from} theo quy tắc giá`);
-    expect(priceNote({ price: 1_300_000, priceSource: 'shop' }, std)).toBe(`Giá theo gian hàng, tính từ giá chuẩn ${from}`);
-    expect(priceNote({ price: 999_000, priceSource: 'override' }, std)).toBe(`Giá đặt tay, giá chuẩn ${from}`);
+  it('giá chuẩn, giá đặt tay, chưa có giá', () => {
+    expect(priceNote({ price: 100_000, priceSource: 'standard' }, v)).toBe('Theo giá chuẩn');
+    expect(priceNote({ price: 999_000, priceSource: 'override' }, v)).toBe('Giá đặt tay');
+    expect(priceNote({ price: null, priceSource: 'shop' }, v)).toBeNull();
+  });
+});
+
+describe('belowFloorText', () => {
+  const num = (n: number) => n.toLocaleString('vi-VN');
+  it('có quyền xem giá vốn thì nêu lỗ; không có thì không nhắc giá vốn', () => {
+    expect(belowFloorText(120_382, 568_111)).toBe(`Bán lỗ: nhận về ${num(120_382)}, giá vốn ${num(568_111)}`);
+    expect(belowFloorText(120_382, 115_000)).toContain('Lãi chưa đủ mức tối thiểu');
+    expect(belowFloorText(120_382, null)).not.toContain('giá vốn');
   });
 });

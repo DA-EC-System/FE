@@ -202,7 +202,7 @@ function PublishFlow({
           shops={usable.filter((s) => selected.has(s.id))}
           rows={rows.filter((r) => selected.has(r.shopId))}
           readyPlatforms={new Set(chosenPlatforms.filter((p) => status.get(p)?.ready))}
-          can={{ product: canEditProduct, finance: can(PERMISSIONS.financeConfigManage) }}
+          can={{ product: canEditProduct, finance: can(PERMISSIONS.financeConfigManage), cost: can(PERMISSIONS.stockView) && can(PERMISSIONS.costView) }}
           onFixPlatform={(p) => {
             setFocusPlatform(p);
             goTo(1);

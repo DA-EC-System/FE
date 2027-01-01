@@ -215,6 +215,7 @@ export function BulkEditPage({ onExit }: { onExit: () => void }) {
         return v === null ? <span className="text-muted-foreground">—</span> : showNumber(field, v);
       },
       edit: {
+        money: field === 'standardPrice' || field === 'targetNetPrice',
         raw: (row) => (row.current[field] === null ? '' : String(row.current[field])),
         parse: (raw) => parseVariantField(field, raw),
         readOnly: () => (field === 'minQty' && !canReorder ? 'Cần quyền đặt ngưỡng tồn' : false),

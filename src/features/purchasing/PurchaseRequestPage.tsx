@@ -638,6 +638,7 @@ export function PurchaseRequestPage() {
             },
             edit: editable
               ? {
+                  money: true,
                   // Giá theo dòng gốc: tên đọc của ô ("Giá nhập <tên>: …") lấy đúng số đang hiện, không phải chữ trong form
                   raw: ({ i }) => {
                     const locked = source ? lockedCost(lines[i]?.variantId) : null;
