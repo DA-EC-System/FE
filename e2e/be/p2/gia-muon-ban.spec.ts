@@ -42,6 +42,8 @@ const chiTiet = async (): Promise<Detail> => {
   return (await res.json()) as Detail;
 };
 const sku = () => page.locator(`tbody tr[data-row-id="${variantId}"]`);
+// Ô độ hoàn thiện chỉ ghi mục đầu và số mục còn lại (FE#522); danh sách đủ nằm ở title
+const thieuGia = () => sku().getByTestId('variant-readiness').getByTitle(/^Thiếu: .*giá muốn thực nhận/i);
 
 test.beforeAll(async ({ browser }) => {
   cty = await taoCongTyGia(browser, { ten: 'giamuonban' });
@@ -69,7 +71,7 @@ test('mã sản phẩm ở đầu trang; SKU mới thiếu giá muốn bán, ch�
   await page.goto(`/c/${cty.companyId}/catalog/products/${productId}`);
   await expect(page.getByTestId('product-code')).toHaveText(p.code!);
   await expect(sku().getByTestId('variant-readiness')).toContainText('Chờ hoàn thiện');
-  await expect(sku().getByTestId('variant-readiness')).toContainText('giá muốn thực nhận');
+  await expect(thieuGia().first()).toBeVisible();
   await expect(sku().locator('[data-testid=variant-status] [data-status=not_listed]')).toBeVisible();
 });
 
@@ -110,7 +112,7 @@ test('mở khoá, sửa giá muốn thực nhận từng ô: Enter lưu ngay, t�
   await page.keyboard.press('Enter');
   expect((await res).status()).toBe(200);
   await expect(sku().getByTestId('variant-target-price')).toContainText('170.000');
-  await expect(sku().getByTestId('variant-readiness')).not.toContainText('giá muốn thực nhận');
+  await expect(thieuGia()).toHaveCount(0);
 
   // Số chữ sai: không gửi, ô vẫn mở kèm lỗi
   await sku().getByTestId('variant-weight').dblclick();
