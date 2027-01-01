@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import { HelpTip } from '@/components/common/HelpTip';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { RowAction } from '@/components/common/RowAction';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -70,7 +71,7 @@ function SpecField({
       <div className="flex items-center gap-2">
         <label id={`${id}-label`} htmlFor={multi ? undefined : id} className="text-sm font-medium">
           {view.name}
-          {view.required && view.inTemplate && <span className="text-destructive"> *</span>}
+          {view.required && view.inTemplate && <RequiredMark />}
         </label>
         <span className="text-xs text-muted-foreground">{SPEC_INPUT_LABELS[view.input]}</span>
         {onClear && !readOnly && (
@@ -125,7 +126,9 @@ function SpecField({
         />
       )}
       {error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <p data-field-error className="text-sm text-destructive outline-none">
+          {error}
+        </p>
       ) : (
         missing && (
           <p className="flex items-center gap-1 text-xs text-warning-text">

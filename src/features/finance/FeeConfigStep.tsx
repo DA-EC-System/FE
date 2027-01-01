@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calculator, ChevronRight, Store } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { MoneyInput } from '@/components/common/MoneyInput';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,6 +14,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PLATFORMS } from '@/lib/platforms';
 import { ROUTES } from '@/router/routes';
 import { formatDate } from '@/utils/format';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { cn } from '@/lib/utils';
 import type { Shop } from '@/types/shop';
 import {
@@ -143,8 +145,7 @@ export function FeeConfigStep({
     const out = feePayload(values, template?.payload ?? current?.payload);
     if (!out.ok) {
       setErrors(out.errors);
-      const first = Object.keys(out.errors)[0];
-      setTimeout(() => document.getElementById(`${ids}-${first}`)?.focus(), 0);
+      focusFirstInvalid();
       return;
     }
     if (current && samePayload(current.payload, out.payload)) return onSaved();
@@ -168,6 +169,7 @@ export function FeeConfigStep({
     const common = {
       id,
       'aria-invalid': Boolean(errors[k]) || undefined,
+      'aria-required': true,
       'aria-describedby': errors[k] ? `${helpId} ${errId}` : helpId,
       disabled: quick.isPending,
     };
@@ -175,7 +177,7 @@ export function FeeConfigStep({
       <div key={k} className="grid content-start gap-1.5">
         <label htmlFor={id} className="text-sm font-medium">
           {LABEL[k]}
-          <span className="ms-0.5 text-destructive">*</span>
+          <RequiredMark />
         </label>
         {money ? (
           <MoneyInput {...common} value={values[k]} onChange={(v) => set(k, v)} suffix={UNIT[k]} />

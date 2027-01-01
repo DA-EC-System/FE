@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, type UseFormSetError } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from 'react-router-dom';
@@ -46,16 +46,6 @@ const RESENT_NOTICE = 'Đã gửi mã mới, mã cũ không dùng được nữa
 
 /** Giờ hết hạn của mã, dạng 14:05 */
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-
-/** Nhãn ô bắt buộc: thêm dấu * (màn đọc đã biết qua `required` của ô) */
-const req = (label: string): ReactNode => (
-  <>
-    {label}{' '}
-    <span aria-hidden className="text-destructive">
-      *
-    </span>
-  </>
-);
 
 /** Chỉ báo hai bước: thanh hai đoạn + chữ "Bước n/2" */
 function StepIndicator({ current }: { current: 1 | 2 }) {
@@ -221,11 +211,11 @@ export function RegisterPage() {
           <form onSubmit={onSubmit} noValidate className="grid gap-6">
             <section className="grid gap-4">
               <h2 className="text-lg font-semibold">Thông tin công ty</h2>
-              <FormTextField control={form.control} name="companyName" label={req('Tên công ty')} required autoFocus />
+              <FormTextField control={form.control} name="companyName" label="Tên công ty" required autoFocus />
               <FormTextField
                 control={form.control}
                 name="taxCode"
-                label={req('Mã số thuế')}
+                label="Mã số thuế"
                 required
                 inputMode="numeric"
                 description="10 số, 12 số (hộ kinh doanh) hoặc 13 số dạng 0123456789-001"
@@ -237,14 +227,14 @@ export function RegisterPage() {
               <FormTextField
                 control={form.control}
                 name="fullName"
-                label={req('Họ tên')}
+                label="Họ tên"
                 required
                 autoComplete="name"
               />
               <FormTextField
                 control={form.control}
                 name="email"
-                label={req('Email')}
+                label="Email"
                 required
                 type="email"
                 autoComplete="email"
@@ -254,7 +244,7 @@ export function RegisterPage() {
                 <FormTextField
                   control={form.control}
                   name="password"
-                  label={req('Mật khẩu')}
+                  label="Mật khẩu"
                   required
                   password
                   autoComplete="new-password"
@@ -263,7 +253,7 @@ export function RegisterPage() {
                 <FormTextField
                   control={form.control}
                   name="confirmPassword"
-                  label={req('Nhập lại mật khẩu')}
+                  label="Nhập lại mật khẩu"
                   required
                   password
                   autoComplete="new-password"
@@ -325,7 +315,7 @@ function CodeStep({
         <FormTextField
           control={form.control}
           name="code"
-          label={req('Mã xác minh')}
+          label="Mã xác minh"
           required
           description={`Mã có hạn 5 phút, dùng được tới ${clock(codeExpiresAt)}.`}
           inputMode="numeric"

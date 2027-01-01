@@ -20,6 +20,7 @@ interface GroupComboboxProps {
   loading?: boolean;
   disabled?: boolean;
   invalid?: boolean;
+  required?: boolean;
   /** Tạo danh mục tại chỗ: cần quyền quản lý sản phẩm hoặc danh mục sản phẩm (Documents/21 §5.2, tạo chỉ gửi `name`) */
   canCreate?: boolean;
   /** Ô lọc: thêm dòng "Tất cả" ở đầu, chọn thì trả chuỗi rỗng */
@@ -42,6 +43,7 @@ export function GroupCombobox({
   loading,
   disabled,
   invalid,
+  required,
   canCreate,
   allLabel,
   id,
@@ -88,6 +90,7 @@ export function GroupCombobox({
           aria-describedby={describedBy}
           aria-expanded={open}
           aria-invalid={invalid || undefined}
+          aria-required={required || undefined}
           aria-busy={loading || undefined}
           disabled={disabled || loading}
           className={cn('w-full justify-between font-normal', !selected && !(allLabel && !value) && 'text-muted-foreground', className)}

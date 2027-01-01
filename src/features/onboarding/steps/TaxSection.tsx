@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Info } from 'lucide-react';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { PAYLOAD_FIELDS, REGIMES } from '@/features/finance/lifecycleShared';
@@ -52,7 +53,7 @@ export function TaxSection({
 
       <fieldset className="grid gap-2" aria-invalid={Boolean(errors.regime) || undefined} id={`${ids}-regime`} tabIndex={-1}>
         <legend className="mb-1 text-sm font-medium">
-          Loại hình kinh doanh<span className="ms-0.5 text-destructive">*</span>
+          Loại hình kinh doanh<RequiredMark />
         </legend>
         <div className="grid gap-2.5 sm:grid-cols-3">
           {REGIME_ORDER.map((r) => (
@@ -66,6 +67,7 @@ export function TaxSection({
               <input
                 type="radio"
                 name={`${ids}-regime`}
+                required
                 className="mt-0.5 accent-primary"
                 checked={values.regime === r}
                 disabled={disabled}
@@ -93,11 +95,12 @@ export function TaxSection({
               <div key={k} className="grid content-start gap-1.5">
                 <label htmlFor={id} className="text-sm font-medium">
                   {labels[k].replace(/ \(%\)$/, '')}
-                  <span className="ms-0.5 text-destructive">*</span>
+                  <RequiredMark />
                 </label>
                 <div className="relative">
                   <Input
                     id={id}
+                    required
                     inputMode="decimal"
                     autoComplete="off"
                     placeholder="Nhập %"

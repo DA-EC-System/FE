@@ -18,6 +18,7 @@ interface FormTextFieldProps<T extends FieldValues> extends Omit<
 > {
   control: Control<T>;
   name: FieldPath<T>;
+  /** `required` của ô tự thêm dấu sao vào nhãn */
   label: ReactNode;
   /** Gợi ý dưới ô; bị thay bằng lỗi khi có lỗi. Gợi ý cách điền thì dùng `hint` */
   description?: ReactNode;
@@ -47,7 +48,7 @@ export function FormTextField<T extends FieldValues>({
       name={name}
       render={({ field, fieldState }) => (
         <FormItem className={className}>
-          <FormLabel hint={hint}>{label}</FormLabel>
+          <FormLabel hint={hint} required={inputProps.required}>{label}</FormLabel>
           <FormControl withCounter={Boolean(counter)}>
             {password ? (
               <PasswordInput {...inputProps} {...field} value={field.value ?? ''} />
