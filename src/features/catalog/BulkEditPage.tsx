@@ -3,8 +3,8 @@ import { toast } from 'sonner';
 import { ArrowLeft, Check, Loader2, Sparkles } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AlertMessage } from '@/components/common/AlertMessage';
-import { EditableGrid, type EditableGridApi, type GridColumn, type SaveResult } from '@/components/common/EditableGrid';
-import { parseVariantField, type SkuVersions } from './variantCells';
+import { EditableGrid, type EditableGridApi, type GridColumn, type RowChange, type RowSaveResult, type SaveResult } from '@/components/common/EditableGrid';
+import { REORDER_UNKNOWN, bulkRowError, bulkSaveRow, parseVariantField, type SkuVersions } from './variantCells';
 import { FilterBar, FilterSelect, SearchInput } from '@/components/common/FilterBar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -100,7 +100,7 @@ export function BulkEditPage({ onExit }: { onExit: () => void }) {
   const save = async (row: BulkEditRow, columnId: string, value: unknown, v: SkuVersions): Promise<SaveResult<SkuVersions>> => {
     const field = columnId as BulkField;
     // Lượt trước cùng dòng đọc lại không được: không biết `reorderVersion` mới, không gửi để khỏi ghi đè mù (như ProductFormPage)
-    if (field === 'minQty' && v.reorderVersion === undefined) return { ok: false, error: 'Chưa đọc được ngưỡng tồn hiện tại, thử lại sau giây lát' };
+    if (field === 'minQty' && v.reorderVersion === undefined) return { ok: false, error: REORDER_UNKNOWN };
     const body: BulkSaveRow = { variantId: row.variantId, version: v.version, [field]: value as number | null };
     if (field === 'minQty') body.reorderVersion = v.reorderVersion;
     const result = await saveCells.mutateAsync({ rows: [body] });
@@ -121,6 +121,31 @@ export function BulkEditPage({ onExit }: { onExit: () => void }) {
     else if (reorderVersion === undefined) void query.refetch();
     else cache.patch(row.variantId, (r) => ({ ...r, reorderVersion }));
     return { ok: true, version: { version: fresh?.version ?? version, reorderVersion } };
+  };
+
+  /** Kéo chép, dán nhiều dòng: một lần PATCH cho mọi dòng, mỗi dòng vẫn có kết quả riêng */
+  const saveRows = async (changes: RowChange<BulkEditRow, SkuVersions>[]): Promise<RowSaveResult<SkuVersions>[]> => {
+    const known = (c: RowChange<BulkEditRow, SkuVersions>) => !('minQty' in c.values) || c.version.reorderVersion !== undefined;
+    const send = changes.filter(known);
+    const result: BulkSaveResult = send.length
+      ? await saveCells.mutateAsync({ rows: send.map((c) => bulkSaveRow(c.row.variantId, c.values, c.version)) })
+      : { saved: [], failed: [] };
+    return Promise.all(
+      changes.map(async (c): Promise<RowSaveResult<SkuVersions>> => {
+        if (!known(c)) return { ok: false, error: REORDER_UNKNOWN };
+        const failed = result.failed.find((f) => f.variantId === c.row.variantId);
+        if (failed) return bulkRowError(failed);
+        const saved = result.saved.find((s) => s.variantId === c.row.variantId);
+        const version = saved?.version ?? c.version.version + 1;
+        cache.patch(c.row.variantId, (r) => ({ ...r, version, current: { ...r.current, ...c.values } }));
+        if (!('minQty' in c.values)) return { ok: true, version: { ...c.version, version } };
+        const { reorderVersion, fresh } = await reorderVersionAfterSave(saved, c.row);
+        if (fresh) cache.replace(fresh);
+        else if (reorderVersion === undefined) void query.refetch();
+        else cache.patch(c.row.variantId, (r) => ({ ...r, reorderVersion }));
+        return { ok: true, version: { version: fresh?.version ?? version, reorderVersion } };
+      }),
+    );
   };
 
   const reloadRow = async (row: BulkEditRow) => {
@@ -339,6 +364,7 @@ export function BulkEditPage({ onExit }: { onExit: () => void }) {
           rowLabel={(r) => r.sku}
           getVersion={(r): SkuVersions => ({ version: r.version, reorderVersion: r.reorderVersion })}
           save={save}
+          saveRows={saveRows}
           reloadRow={reloadRow}
           canEdit={canEdit}
           onBusyChange={setBusy}

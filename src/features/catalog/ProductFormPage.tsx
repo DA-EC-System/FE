@@ -60,14 +60,14 @@ import { formatDateTime } from '@/utils/format';
 import { isMeasureField, measureText, measureWarning, packageText, showMeasure } from '@/utils/measure';
 import { priceText } from '@/utils/price';
 import { mainLabel, variantMachine } from '@/lib/machines/product';
-import { MISSING_LABELS, type BulkField, type ProductDetail, type ProductVariant, type VariantPresence } from '@/types/catalog';
-import { EditableGrid, type EditableGridApi, type GridColumn, type SaveResult } from '@/components/common/EditableGrid';
+import { MISSING_LABELS, type BulkField, BulkSaveResult, type ProductDetail, type ProductVariant, type VariantPresence } from '@/types/catalog';
+import { EditableGrid, type EditableGridApi, type GridColumn, type RowChange, type RowSaveResult, type SaveResult } from '@/components/common/EditableGrid';
 import { ProductImagesField, type ImageItem } from './ProductImagesField';
 import { VariationEditor } from './VariationEditor';
 import { GroupCombobox } from './GroupCombobox';
 import { axisServerErrors, draftBody, draftError, emptyDraft, type VariantDraft } from './variantDraft';
 import { AddVariantDialog } from './AddVariantDialog';
-import { firstMissingField, isBulkField, parseVariantField, type SkuVersions } from './variantCells';
+import { REORDER_UNKNOWN, bulkRowError, bulkSaveRow, firstMissingField, isBulkField, parseVariantField, type SkuVersions } from './variantCells';
 import { siblingToCopy } from './siblingCopy';
 import { productPatchBody, productSchema, sizeChartPatch, type ProductForm } from './shared';
 import { productNameCounter } from './productName';
@@ -830,7 +830,7 @@ export function ProductFormPage() {
           const row = loaded.data?.items.find((r) => r.variantId === v.id);
           if (row) sentReorderVersion = row.reorderVersion;
         }
-        if (sentReorderVersion === undefined) return { ok: false, error: 'Chưa đọc được ngưỡng tồn hiện tại, thử lại sau giây lát' };
+        if (sentReorderVersion === undefined) return { ok: false, error: REORDER_UNKNOWN };
         const result = await saveBulkCells.mutateAsync({
           productId: product.id,
           rows: [{ variantId: v.id, version: ver.version, minQty: value as number | null, reorderVersion: sentReorderVersion }],
@@ -859,6 +859,41 @@ export function ProductFormPage() {
       return { ok: false, error: problemMessage(e) };
     }
   };
+  /** Kéo chép, dán, hoàn tác nhiều dòng: một lần PATCH cho mọi dòng rồi đọc lại sản phẩm một lần để độ hoàn thiện đúng */
+  const saveSkuRows = async (changes: RowChange<ProductVariant, SkuVersions>[]): Promise<RowSaveResult<SkuVersions>[]> => {
+    if (!product) return changes.map(() => ({ ok: false, error: 'Chưa tải xong sản phẩm' }));
+    const setsMinQty = (c: (typeof changes)[number]) => 'minQty' in c.values;
+    let ready = changes;
+    if (reorderQuery.isEnabled && changes.some((c) => setsMinQty(c) && c.version.reorderVersion === undefined)) {
+      const loaded = (await reorderQuery.refetch({ cancelRefetch: false })).data?.items;
+      ready = changes.map((c) =>
+        c.version.reorderVersion === undefined
+          ? { ...c, version: { ...c.version, reorderVersion: loaded?.find((r) => r.variantId === c.row.id)?.reorderVersion } }
+          : c,
+      );
+    }
+    const sendable = (c: (typeof changes)[number]) => !setsMinQty(c) || c.version.reorderVersion !== undefined;
+    const send = ready.filter(sendable);
+    const result: BulkSaveResult = send.length
+      ? await saveBulkCells.mutateAsync({ productId: product.id, rows: send.map((c) => bulkSaveRow(c.row.id, c.values, c.version)) })
+      : { saved: [], failed: [] };
+    if (result.saved.length) await productQuery.refetch();
+    return Promise.all(
+      ready.map(async (c): Promise<RowSaveResult<SkuVersions>> => {
+        if (!sendable(c)) return { ok: false, error: REORDER_UNKNOWN };
+        const failed = result.failed.find((f) => f.variantId === c.row.id);
+        if (failed) return bulkRowError(failed);
+        const saved = result.saved.find((s) => s.variantId === c.row.id);
+        const version = saved?.version ?? c.version.version + 1;
+        if (!setsMinQty(c)) return { ok: true, version: { ...c.version, version } };
+        const { reorderVersion, fresh } = await reorderVersionAfterSave(saved, { variantId: c.row.id, sku: c.row.sku });
+        if (fresh) bulkCache.replace(fresh);
+        else if (reorderVersion === undefined) void reorderQuery.refetch();
+        else bulkCache.patch(c.row.id, (r) => ({ ...r, version, reorderVersion, current: { ...r.current, ...c.values } }));
+        return { ok: true, version: { version: fresh?.version ?? version, reorderVersion } };
+      }),
+    );
+  };
   // Ô trống chép được từ SKU cùng sản phẩm (KB3 3.9): gợi ý, bấm mới lưu
   const siblingFill =
     canManage && !archived && product
@@ -869,7 +904,10 @@ export function ProductFormPage() {
         })
       : [];
   const fillFromSiblings = () => {
-    for (const c of siblingFill) variantGrid.current?.saveCell(c.variantId, c.field, c.raw);
+    variantGrid.current?.saveCells(
+      siblingFill.map((c) => ({ rowId: c.variantId, columnId: c.field, raw: c.raw })),
+      'Đã điền',
+    );
   };
   const variantField = (field: BulkField, header: string, testId: string, show: (n: number) => string): GridColumn<ProductVariant> => ({
     id: field,
@@ -1396,6 +1434,7 @@ export function ProductFormPage() {
                         reorderVersion: reorderVersions?.has(v.id) ? reorderVersions.get(v.id) : undefined,
                       })}
                       save={saveSkuCell}
+                      saveRows={saveSkuRows}
                       reloadRow={async () => {
                         await Promise.all([productQuery.refetch(), reorderQuery.isEnabled ? reorderQuery.refetch() : null]);
                       }}

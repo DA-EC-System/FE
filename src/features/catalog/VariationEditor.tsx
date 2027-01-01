@@ -208,17 +208,20 @@ export function VariationEditor({
           <TableHeader>
             <TableRow>
               <TableHead className="w-10" />
-              <TableHead>Biến thể</TableHead>
-              <TableHead>SKU dự kiến</TableHead>
+              <TableHead className={cn(withFacts && 'whitespace-normal')}>
+                {/* Chung một cột để bảng vừa khung ở màn 1366px, không phải cuộn ngang mới thấy kích thước gói */}
+                {withFacts ? 'Biến thể, SKU dự kiến' : 'Biến thể'}
+              </TableHead>
+              {!withFacts && <TableHead>SKU dự kiến</TableHead>}
               {withFacts && (
                 <>
-                  <TableHead>
+                  <TableHead className="whitespace-normal">
                     <span className="inline-flex items-center gap-1">
                       Giá muốn thực nhận (đ)
                       <HelpTip topic="Giá muốn thực nhận" content="Số tiền bạn muốn cầm về cho mỗi món sau khi trừ phí và thuế. Commerio cộng phí của từng gian hàng để ra giá niêm yết." />
                     </span>
                   </TableHead>
-                  <TableHead>Cân nặng cả gói (g)</TableHead>
+                  <TableHead className="whitespace-normal">Cân nặng cả gói (g)</TableHead>
                   <TableHead>
                     <span className="inline-flex items-center gap-1">
                       Kích thước gói (cm)
@@ -232,6 +235,7 @@ export function VariationEditor({
           <TableBody>
             {shownRows.map((r, index) => {
               const label = r.options.join(' / ') || 'Mặc định';
+              const skuText = r.sku ?? (r.included ? 'Đang tải mẫu SKU…' : '—');
               return (
                 <TableRow key={r.id || 'default'} className={cn(!r.included && 'opacity-50')}>
                   <TableCell>
@@ -242,8 +246,11 @@ export function VariationEditor({
                       aria-label={`Tạo biến thể ${label}`}
                     />
                   </TableCell>
-                  <TableCell>{label}</TableCell>
-                  <TableCell className="font-mono">{r.sku ?? (r.included ? 'Đang tải mẫu SKU…' : '—')}</TableCell>
+                  <TableCell className={cn(withFacts && 'whitespace-normal')}>
+                    {label}
+                    {withFacts && <div className="font-mono text-xs break-all text-muted-foreground">{skuText}</div>}
+                  </TableCell>
+                  {!withFacts && <TableCell className="font-mono">{skuText}</TableCell>}
                   {withFacts &&
                     (r.included ? (
                       <FactCells

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -486,5 +486,102 @@ describe('EditableGrid: kéo chép, dán như Excel', () => {
     sent.length = 0;
     fireEvent.keyDown(cell('a', 'price'), { key: 'z', ctrlKey: true });
     await waitFor(() => expect(sent).toEqual([['b', 300], ['c', null]]));
+  });
+});
+
+describe('EditableGrid: lưu nhiều dòng một lượt (saveRows)', () => {
+  const C: Row = { id: 'c', sku: 'SKU-C', price: null, weight: null, version: 3 };
+  const mount = (saveRows: NonNullable<Parameters<typeof EditableGrid<Row, number>>[0]['saveRows']>) => {
+    window.localStorage.setItem('editable-grid:batch:unlocked', '1');
+    const save = vi.fn<SaveFn>(async (_r, _c, _v, version) => ({ ok: true, version: version + 1 }));
+    render(
+      <EditableGrid gridId="batch" aria-label="Bảng thử" columns={columns} rows={[A, B, C]} getRowId={(r) => r.id} rowLabel={(r) => r.sku} getVersion={(r) => r.version} save={save} saveRows={saveRows} canEdit />,
+    );
+    return save;
+  };
+  const paste = (rowId: string, text: string) => {
+    act(() => cell(rowId, 'price').focus());
+    fireEvent.paste(cell(rowId, 'price'), { clipboardData: { getData: () => text } });
+  };
+
+  it('gom ô cùng dòng, gọi một lần với version từng dòng; lượt sau dùng version mới', async () => {
+    const saveRows = vi.fn(async (changes: { version: number }[]) => changes.map((c) => ({ ok: true as const, version: c.version + 10 })));
+    const save = mount(saveRows);
+    paste('a', '5\t6\n7\t8');
+    paste('a', '9');
+    await waitFor(() => expect(saveRows).toHaveBeenCalledTimes(2));
+    const sent = saveRows.mock.calls.map(([changes]) => (changes as unknown as { row: Row; values: unknown; version: number }[]).map((c) => [c.row.id, c.values, c.version]));
+    expect(sent).toEqual([
+      [['a', { price: 5, weight: 6 }, 1], ['b', { price: 7, weight: 8 }, 7]],
+      [['a', { price: 9 }, 11]],
+    ]);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('một dòng lỗi: báo đúng ô, ô cùng dòng báo chưa lưu, dòng khác vẫn lưu', async () => {
+    mount(async (changes) =>
+      changes.map((c) => (c.row.id === 'b' ? { ok: false, error: 'Chưa lưu', errors: { price: 'Giá sai' } } : { ok: true, version: c.version + 1 })),
+    );
+    paste('a', '5\t6\n7\t8');
+    await waitFor(() => expect(cell('b', 'price').textContent).toContain('Giá sai'));
+    expect(cell('b', 'weight').textContent).toContain('Chưa lưu');
+    expect(cell('a', 'price').getAttribute('data-status')).toBe('saved');
+  });
+});
+
+describe('EditableGrid: mode="form"', () => {
+  const textColumns: GridColumn<Record<string, string>>[] = [
+    { id: 'sku', header: 'SKU', render: (r) => r.sku },
+    { id: 'qty', header: 'Số lượng', numeric: true, render: (r) => r.qty, edit: { raw: (r) => r.qty!, parse: (raw) => ({ ok: true, value: raw }) } },
+    { id: 'total', header: 'Tổng', render: () => 'x' },
+    { id: 'note', header: 'Lý do', render: (r) => r.note, edit: { raw: (r) => r.note!, parse: (raw) => ({ ok: true, value: raw }), multiline: { maxLength: 300 } } },
+  ];
+  function Form() {
+    const [rows, setRows] = useState([
+      { id: '1', sku: 'A', qty: '', note: '' },
+      { id: '2', sku: 'B', qty: '', note: '' },
+    ] as Record<string, string>[]);
+    return (
+      <EditableGrid
+        gridId="f"
+        mode="form"
+        aria-label="Bảng thử"
+        columns={textColumns}
+        rows={rows}
+        getRowId={(r) => r.id!}
+        rowLabel={(r) => r.sku!}
+        getVersion={() => 0}
+        canEdit
+        rowGroup={() => ({ key: 'g', label: 'Áo thun' })}
+        footer={<tr><td>Cộng</td></tr>}
+        cellError={(r, c) => (c === 'qty' && r.qty === 'abc' ? 'Nhập số' : undefined)}
+        save={async (r, c, v) => {
+          setRows((all) => all.map((x) => (x.id === r.id ? { ...x, [c]: v as string } : x)));
+          return { ok: true, version: 0 };
+        }}
+      />
+    );
+  }
+
+  it('không có Khoá sửa; Tab qua ô sửa được; lỗi trong hộp nhỏ; Ctrl+Z lùi ô gõ tay; Delete xoá', async () => {
+    const user = userEvent.setup();
+    render(<Form />);
+    expect(screen.queryByRole('button', { name: 'Khoá sửa' })).toBeNull();
+    expect(screen.getAllByText('Áo thun')).toHaveLength(1);
+    expect(screen.getByText('Cộng')).not.toBeNull();
+    act(() => cell('1', 'qty').focus());
+    await user.keyboard('abc{Tab}');
+    // Cột Tổng không sửa được: nhảy tới Lý do
+    await waitFor(() => expect(document.activeElement).toBe(cell('1', 'note')));
+    await user.keyboard('rách{Tab}');
+    await waitFor(() => expect(document.activeElement).toBe(cell('2', 'qty')));
+    expect(cell('1', 'note').textContent).toBe('rách');
+    expect(cell('1', 'qty').getAttribute('aria-invalid')).toBe('true');
+    act(() => cell('1', 'qty').focus());
+    expect(screen.getAllByText('Nhập số').length).toBe(2);
+    await user.keyboard('{Delete}');
+    await waitFor(() => expect(cell('1', 'qty').textContent).toBe(''));
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(cell('1', 'qty').textContent).toContain('abc'));
   });
 });
