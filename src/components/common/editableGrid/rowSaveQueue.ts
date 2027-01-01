@@ -30,12 +30,14 @@ export class RowSaveQueue<V> {
 
   /**
    * Xếp một lượt lưu cho dòng. `initial` đọc version từ dữ liệu bảng khi dòng chưa có lượt nào; `send` nhận version
-   * hiện tại. `send` ném lỗi thì promise trả về bị reject, các lượt sau của dòng vẫn chạy
+   * hiện tại. `send` ném lỗi thì promise trả về bị reject, các lượt sau của dòng vẫn chạy. `after`: đợi lượt của dòng
+   * khác xong mới gửi (chép nhiều dòng), nhưng hàng đợi tính là bận ngay từ lúc xếp
    */
-  run(rowId: string, initial: () => V, send: (version: V) => Promise<SaveResult<V>>): Promise<SaveResult<V>> {
+  run(rowId: string, initial: () => V, send: (version: V) => Promise<SaveResult<V>>, after?: Promise<unknown>): Promise<SaveResult<V>> {
     this.bump(rowId, 1);
     const prev = this.tails.get(rowId) ?? Promise.resolve();
     const job = prev.then(async () => {
+      if (after) await after;
       const version = this.versions.has(rowId) ? (this.versions.get(rowId) as V) : initial();
       const result = await send(version);
       if (result.ok) this.versions.set(rowId, result.version);

@@ -9,12 +9,12 @@ import {
   draftRows,
   emptyDraft,
   factsOf,
-  fillFacts,
   imageKey,
   parseFact,
   valueError,
   type AxisDraft,
   type VariantDraft,
+  setFactTexts,
 } from './variantDraft';
 
 const attributes = [
@@ -146,10 +146,12 @@ describe('giá, cân nặng, kích thước khi tạo (Documents/21 §5.5)', () 
     });
   });
 
-  it('điền một lần chỉ điền ô trống của variant được giữ, không ghi đè', () => {
-    const draft = { ...two, excluded: ['trắng'], facts: { 'đen': { weightG: '300' } } };
-    const filled = fillFacts(draft, { weightG: '250', targetNetPrice: '99000' });
-    expect(filled.facts).toEqual({ 'đen': { weightG: '300', targetNetPrice: '99000' } });
+  it('chép một ô sang nhiều variant ghi đè đúng ô đó, giữ các ô khác', () => {
+    const draft = { ...two, facts: { 'đen': { weightG: '300', targetNetPrice: '99000' } } };
+    expect(setFactTexts(draft, 'weightG', { 'đen': '250', 'trắng': '250' }).facts).toEqual({
+      'đen': { weightG: '250', targetNetPrice: '99000' },
+      'trắng': { weightG: '250' },
+    });
   });
 
   it('draftBody gửi số theo từng variant; ô lỗi chặn tạo', () => {
