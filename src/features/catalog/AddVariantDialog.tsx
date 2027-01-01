@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { useAddVariant } from '@/api/catalog.api';
 import { getProblem } from '@/api/client';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { problemCode, problemMessage } from '@/api/problemMessages';
 import { renderSku } from '@/utils/sku';
 import type { Attribute, ProductDetail, ProductSettings } from '@/types/catalog';
@@ -93,10 +94,12 @@ export function AddVariantDialog({
       if (problemCode(e) === 'variant_archived' && getProblem(e)?.variantId) {
         setArchivedId(getProblem(e)!.variantId!);
         setError(problemMessage(e));
+        focusFirstInvalid();
         return;
       }
       // V23: thiếu hoặc thừa thuộc tính so với các biến thể đang có
       setError(getProblem(e)?.errors?.attributeValueIds ?? problemMessage(e));
+      focusFirstInvalid();
     }
   };
 
@@ -124,12 +127,12 @@ export function AddVariantDialog({
           <div className="grid gap-4">
             {productAttributes.map((a) => (
               <div key={a.id} className="grid gap-1.5">
-                <Label htmlFor={`attr-${a.id}`}>{a.name}</Label>
+                <Label htmlFor={`attr-${a.id}`} required>{a.name}</Label>
                 <Select
                   value={picked[a.id] ?? ''}
                   onValueChange={(v) => setPicked((p) => ({ ...p, [a.id]: v }))}
                 >
-                  <SelectTrigger id={`attr-${a.id}`} className="w-full" aria-label={a.name}>
+                  <SelectTrigger id={`attr-${a.id}`} className="w-full" aria-label={a.name} aria-required>
                     <SelectValue placeholder={`Chọn ${a.name.toLowerCase()}`} />
                   </SelectTrigger>
                   <SelectContent>
@@ -158,7 +161,11 @@ export function AddVariantDialog({
             )}
           </div>
         )}
-        {error && <AlertMessage severity="error">{error}</AlertMessage>}
+        {error && (
+          <div data-field-error>
+            <AlertMessage severity="error">{error}</AlertMessage>
+          </div>
+        )}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>

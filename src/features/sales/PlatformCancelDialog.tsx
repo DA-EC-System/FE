@@ -95,9 +95,9 @@ export function PlatformCancelDialog({ order, open, onClose, onConflict }: Platf
                 name="reasonId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Lý do huỷ (theo sàn)</FormLabel>
+                    <FormLabel required>Lý do huỷ (theo sàn)</FormLabel>
                     <FormControl>
-                      <RadioGroup value={field.value} onValueChange={field.onChange} aria-label="Lý do huỷ">
+                      <RadioGroup required value={field.value} onValueChange={field.onChange} aria-label="Lý do huỷ">
                         {reasons.data.items.map((r) => (
                           <div key={r.id} className="flex items-center gap-3">
                             <RadioGroupItem id={`reason-${r.id}`} value={r.id} />

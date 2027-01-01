@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Loader2, Search } from 'lucide-react';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -35,12 +36,23 @@ const NO_AXIS = '__none__';
 
 const emptyOptions = (): NewProductOption[] => Array.from({ length: MAX_AXES }, () => ({ axis: '', value: '' }));
 
-function Err({ error, id }: { error: FieldError; id?: string }) {
+function Err({ error, id, standalone }: { error: FieldError; id?: string; standalone?: boolean }) {
   return error?.message ? (
-    <p id={id} className="text-xs text-destructive">
+    // `standalone`: lỗi không gắn với một ô nhập nào, đánh dấu để cuộn tới
+    <p id={id} className="text-xs text-destructive" data-field-error={standalone ? '' : undefined}>
       {error.message}
     </p>
   ) : null;
+}
+
+/** Ô không có nhãn chữ: dấu sao đặt ngay cạnh ô. Luôn bọc để ô không bị dựng lại khi dấu sao đổi */
+function Starred({ show = true, children }: { show?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-1 items-center">
+      <div className="min-w-0 flex-1">{children}</div>
+      {show && <RequiredMark />}
+    </div>
+  );
 }
 
 /**
@@ -132,14 +144,16 @@ export function NewProductFields({ line, name, index, errors, disabled, onChange
 
       {line.parentMode === 'existing' ? (
         <div className="grid gap-1">
-          <ParentPicker
-            id={`parent-${index}`}
-            label={`Sản phẩm ${name}`}
-            selected={line.parentId ? { id: line.parentId, name: line.parentName } : null}
-            invalid={Boolean(errors?.parentId)}
-            disabled={disabled}
-            onPick={(p) => onChange({ parentId: p.id, parentName: p.name, groupId: p.group.id, options: [] })}
-          />
+          <Starred>
+            <ParentPicker
+              id={`parent-${index}`}
+              label={`Sản phẩm ${name}`}
+              selected={line.parentId ? { id: line.parentId, name: line.parentName } : null}
+              invalid={Boolean(errors?.parentId)}
+              disabled={disabled}
+              onPick={(p) => onChange({ parentId: p.id, parentName: p.name, groupId: p.group.id, options: [] })}
+            />
+          </Starred>
           <Err error={errors?.parentId} />
           {line.parentId && parentQuery.data && !parentAxes.length && (
             <p className="text-xs text-muted-foreground">Sản phẩm này không có thuộc tính biến thể.</p>
@@ -148,16 +162,19 @@ export function NewProductFields({ line, name, index, errors, disabled, onChange
       ) : (
         <div className="grid gap-2 md:grid-cols-2">
           <div className="grid gap-1">
-            <Input
-              value={line.parentName}
-              placeholder="Tên sản phẩm"
-              aria-label={`Tên sản phẩm ${name}`}
-              aria-invalid={Boolean(errors?.parentName)}
-              aria-describedby={errors?.parentName?.message ? `${nameErrId} ${nameCounterId}` : nameCounterId}
-              disabled={disabled}
-              className="h-8"
-              onChange={(e) => onChange({ parentName: e.target.value })}
-            />
+            <Starred>
+              <Input
+                value={line.parentName}
+                placeholder="Tên sản phẩm"
+                aria-label={`Tên sản phẩm ${name}`}
+                aria-required
+                aria-invalid={Boolean(errors?.parentName)}
+                aria-describedby={errors?.parentName?.message ? `${nameErrId} ${nameCounterId}` : nameCounterId}
+                disabled={disabled}
+                className="h-8"
+                onChange={(e) => onChange({ parentName: e.target.value })}
+              />
+            </Starred>
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <Err error={errors?.parentName} id={nameErrId} />
@@ -168,17 +185,19 @@ export function NewProductFields({ line, name, index, errors, disabled, onChange
             </div>
           </div>
           <div className="grid gap-1">
-            <GroupCombobox
-              value={line.groupId}
-              onChange={(v) => onChange({ groupId: v })}
-              groups={groupsQuery.data ?? []}
-              loading={groupsQuery.isLoading}
-              disabled={disabled}
-              invalid={Boolean(errors?.groupId)}
-              aria-label={`Danh mục sản phẩm ${name}`}
-              aria-describedby={errors?.groupId?.message ? `${name}-group-error` : undefined}
-              className="h-8"
-            />
+            <Starred>
+              <GroupCombobox
+                value={line.groupId}
+                onChange={(v) => onChange({ groupId: v })}
+                groups={groupsQuery.data ?? []}
+                loading={groupsQuery.isLoading}
+                disabled={disabled}
+                invalid={Boolean(errors?.groupId)}
+                aria-label={`Danh mục sản phẩm ${name}`}
+                aria-describedby={errors?.groupId?.message ? `${name}-group-error` : undefined}
+                className="h-8"
+              />
+            </Starred>
             <Err error={errors?.groupId} id={`${name}-group-error`} />
           </div>
         </div>
@@ -229,16 +248,19 @@ export function NewProductFields({ line, name, index, errors, disabled, onChange
                   ) : (
                     <span className="flex h-8 w-32 shrink-0 items-center text-sm text-muted-foreground">{o.axis}</span>
                   )}
-                  <AxisValueInput
-                    axis={o.axis}
-                    value={o.value}
-                    suggestions={valueSuggestions(o.axis)}
-                    label={`${o.axis || `Giá trị ${k + 1}`} ${name}`}
-                    listId={`axis-${index}-${k}`}
-                    invalid={Boolean(err?.value)}
-                    disabled={disabled || (line.parentMode === 'new' && !o.axis)}
-                    onChange={(value) => setOption(k, { value })}
-                  />
+                  {/* Đã chọn thuộc tính thì giá trị là bắt buộc */}
+                  <Starred show={Boolean(o.axis)}>
+                    <AxisValueInput
+                      axis={o.axis}
+                      value={o.value}
+                      suggestions={valueSuggestions(o.axis)}
+                      label={`${o.axis || `Giá trị ${k + 1}`} ${name}`}
+                      listId={`axis-${index}-${k}`}
+                      invalid={Boolean(err?.value)}
+                      disabled={disabled || (line.parentMode === 'new' && !o.axis)}
+                      onChange={(value) => setOption(k, { value })}
+                    />
+                  </Starred>
                 </div>
                 <Err error={err?.axis ?? err?.value} />
                 {line.parentMode === 'new' &&
@@ -253,7 +275,7 @@ export function NewProductFields({ line, name, index, errors, disabled, onChange
           })}
         </div>
       )}
-      <Err error={groupError} />
+      <Err error={groupError} standalone />
     </div>
   );
 }
@@ -284,6 +306,7 @@ function AxisValueInput({
         value={value}
         placeholder={axis ? `Giá trị ${axis.toLowerCase()}` : 'Giá trị'}
         aria-label={label}
+        aria-required={Boolean(axis) || undefined}
         aria-invalid={invalid}
         disabled={disabled}
         list={suggestions.length ? listId : undefined}
@@ -341,6 +364,7 @@ function ParentPicker({
             aria-label={label}
             aria-expanded={open}
             aria-controls={`${id}-list`}
+            aria-required
             aria-invalid={invalid}
             autoComplete="off"
             className="h-8 ps-8"

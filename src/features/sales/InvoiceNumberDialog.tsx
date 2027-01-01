@@ -70,9 +70,9 @@ export function InvoiceNumberDialog({ order, open, onClose, onConflict }: Invoic
               name="invoiceNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Số hoá đơn</FormLabel>
+                  <FormLabel required>Số hoá đơn</FormLabel>
                   <FormControl>
-                    <Input autoFocus maxLength={50} {...field} />
+                    <Input required autoFocus maxLength={50} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

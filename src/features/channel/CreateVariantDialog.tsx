@@ -8,6 +8,7 @@ import { fetchProductIdOfVariant, useGroups } from '@/api/catalog.api';
 import { GroupCombobox } from '@/features/catalog/GroupCombobox';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { useCreateVariantFromRemote } from '@/api/shops.api';
 import type { RemoteSku } from '@/types/shop';
 import { useAuth } from '@/hooks/useAuth';
@@ -45,6 +46,7 @@ export function CreateVariantDialog({ shopId, remote, siblings, onClose }: Creat
     if (!remote) return;
     if (!groupId) {
       setError('Chọn danh mục sản phẩm cho SKU kho mới');
+      focusFirstInvalid();
       return;
     }
     setError(null);
@@ -71,6 +73,7 @@ export function CreateVariantDialog({ shopId, remote, siblings, onClose }: Creat
       const problem = getProblem(e);
       if (problem?.status === 403) setError('Tạo SKU kho mới cần quyền sửa sản phẩm. Nhờ Admin hoặc CEO tạo, hoặc chọn SKU kho có sẵn.');
       else setError(problem?.errors?.groupId ?? problem?.errors?.externalSkuId ?? problemMessage(e));
+      focusFirstInvalid();
     }
   };
 
@@ -91,7 +94,7 @@ export function CreateVariantDialog({ shopId, remote, siblings, onClose }: Creat
           </p>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor="create-variant-group">Danh mục sản phẩm</Label>
+          <Label htmlFor="create-variant-group" required>Danh mục sản phẩm</Label>
           <GroupCombobox
             id="create-variant-group"
             value={groupId}

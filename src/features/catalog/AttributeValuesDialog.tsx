@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAddAttributeValue, useAttributes, useDeleteAttributeValue } from '@/api/catalog.api';
 import { getProblem } from '@/api/client';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { problemCode, problemMessage } from '@/api/problemMessages';
 import type { Attribute, AttributeValue } from '@/types/catalog';
 import { splitByScope } from './scope';
@@ -48,6 +49,7 @@ export function AttributeValuesDialog({ attribute, onClose }: AttributeValuesDia
     const v = value.trim();
     if (!v) {
       setErrors({ value: 'Nhập giá trị' });
+      focusFirstInvalid();
       return;
     }
     setErrors({});
@@ -61,6 +63,7 @@ export function AttributeValuesDialog({ attribute, onClose }: AttributeValuesDia
       if (problemCode(err) === 'name_taken' || fields.value) setErrors({ value: fields.value ?? 'Đã có giá trị này' });
       else if (problemCode(err) === 'code_taken' || fields.code) setErrors({ code: fields.code ?? 'Mã này đã dùng' });
       else setErrors({ form: problemMessage(err) });
+      focusFirstInvalid();
     }
   };
 
@@ -138,9 +141,10 @@ export function AttributeValuesDialog({ attribute, onClose }: AttributeValuesDia
 
         <form onSubmit={add} noValidate className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-start">
           <div className="grid gap-1.5">
-            <Label htmlFor="attr-value-new">Giá trị mới</Label>
+            <Label htmlFor="attr-value-new" required>Giá trị mới</Label>
             <Input
               id="attr-value-new"
+              required
               value={value}
               onChange={(e) => setValue(e.target.value)}
               aria-invalid={Boolean(errors.value)}

@@ -14,6 +14,7 @@ import { problemMessage } from '@/api/problemMessages';
 import { ScannedLines } from '@/features/fulfillment/ScannedLines';
 import { checkScanRows, scanErrorsOf, scanRowsFrom, type ScanRow } from '@/features/fulfillment/scanLines';
 import type { ReceiveResult } from '@/types/returns';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { useDebounce } from '@/hooks/useDebounce';
 import { matchRequest } from './matchRequest';
 import { MAX_REASON, receiveSchema, type ReceiveForm } from './shared';
@@ -63,12 +64,18 @@ export function ReceiveReturnDialog({
     setScanErrors(null);
   }, [matchedLines]);
 
+  /** Lỗi bảng quét không nằm ở ô số lượng nào thì đưa tới cả bảng */
+  const showScanErrors = (errors: Record<string, string> | null) => {
+    setScanErrors(errors);
+    focusFirstInvalid();
+  };
+
   const submit = async (v: ReceiveForm) => {
     // Còn đang tìm yêu cầu, hoặc khớp yêu cầu mà chưa tải xong các món: gửi lúc này BE sẽ báo thiếu `lines`
-    if (searching) return setScanErrors({ lines: 'Đang tìm yêu cầu khớp mã, chờ một chút rồi bấm Nhận hàng' });
-    if (match && !matchedLines) return setScanErrors({ lines: 'Đang tải các món của yêu cầu, chờ một chút rồi quét' });
+    if (searching) return showScanErrors({ lines: 'Đang tìm yêu cầu khớp mã, chờ một chút rồi bấm Nhận hàng' });
+    if (match && !matchedLines) return showScanErrors({ lines: 'Đang tải các món của yêu cầu, chờ một chút rồi quét' });
     const checked = checkScanRows(rows);
-    if (Object.keys(checked.errors).length) return setScanErrors(checked.errors);
+    if (Object.keys(checked.errors).length) return showScanErrors(checked.errors);
     setScanErrors(null);
     try {
       // Không khớp yêu cầu nào trên máy và kho không thêm món: để BE tự khớp (vd mã vận đơn chiều về); khớp yêu cầu thì BE
@@ -82,7 +89,7 @@ export function ReceiveReturnDialog({
       const errors = getProblem(e)?.errors;
       if (errors?.code) setError('code', { message: errors.code });
       if (errors?.note) setError('note', { message: errors.note });
-      setScanErrors(scanErrorsOf(errors));
+      showScanErrors(scanErrorsOf(errors));
     }
   };
 
@@ -106,15 +113,20 @@ export function ReceiveReturnDialog({
               if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
             }}
           >
-            {formError && <AlertMessage severity="error">{formError}</AlertMessage>}
+            {formError && (
+              <div data-form-error>
+                <AlertMessage severity="error">{formError}</AlertMessage>
+              </div>
+            )}
             <FormField
               control={form.control}
               name="code"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Mã yêu cầu, mã vận đơn hoàn hoặc mã đơn</FormLabel>
+                  <FormLabel required>Mã yêu cầu, mã vận đơn hoàn hoặc mã đơn</FormLabel>
                   <FormControl>
                     <Input
+                      required
                       autoFocus
                       maxLength={100}
                       data-testid="receive-code"
@@ -139,15 +151,17 @@ export function ReceiveReturnDialog({
                     : 'Chưa có yêu cầu chờ hàng hoàn về khớp mã này. Tìm SKU để thêm các món có trong kiện.'
                   : 'Quét mã để hiện các món của yêu cầu.'}
             </p>
-            <ScannedLines
-              id="receive-lines"
-              rows={rows}
-              onChange={setRows}
-              errors={scanErrors}
-              disabled={receive.isPending}
-              scanSku
-              scanRef={scanRef}
-            />
+            <div data-field-error={scanErrors && !Object.keys(scanErrors).some((k) => k.endsWith('.quantity')) ? true : undefined}>
+              <ScannedLines
+                id="receive-lines"
+                rows={rows}
+                onChange={setRows}
+                errors={scanErrors}
+                disabled={receive.isPending}
+                scanSku
+                scanRef={scanRef}
+              />
+            </div>
             <FormField
               control={form.control}
               name="note"

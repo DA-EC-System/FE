@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
-import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch, type Control, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { ArrowLeft, Save } from 'lucide-react';
@@ -19,6 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFocusInvalidOnSubmit } from '@/components/ui/form';
+import { RequiredMark } from '@/components/common/RequiredMark';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -128,6 +131,8 @@ export function GoodsReceiptPage() {
     defaultValues: { deliveryMode: 'waiting', note: '', lines: [] },
   });
   const { fields } = useFieldArray({ control, name: 'lines', keyName: 'key' });
+  // Hàm nhận Control không có kiểu đầu ra của schema: ép kiểu
+  useFocusInvalidOnSubmit(control as unknown as Control<ReceiptFormInput>);
   const lines = useWatch({ control, name: 'lines' }) ?? [];
   const deliveryMode = useWatch({ control, name: 'deliveryMode' });
 
@@ -178,6 +183,8 @@ export function GoodsReceiptPage() {
   const options = receipt ? goodsReceiptMachine.options(receipt.status, actor, record) : [];
 
   const handleError = (e: unknown) => {
+    // Tự chờ React vẽ xong lỗi (ô, dòng hoặc thông báo đầu trang) rồi mới cuộn tới
+    focusFirstInvalid();
     const problem = getProblem(e);
     const latest = conflictCurrent<GoodsReceipt>(e);
     if (problem?.code === 'version_conflict' && latest) {
@@ -335,6 +342,7 @@ export function GoodsReceiptPage() {
           {...register(`lines.${i}.${key}`)}
           aria-label={`${label} ${sku}`}
           inputMode="numeric"
+          aria-required
           aria-invalid={Boolean(err)}
           className="h-8 text-right"
         />
@@ -379,9 +387,11 @@ export function GoodsReceiptPage() {
       />
 
       {notice && (
-        <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
-          {notice.msg}
-        </AlertMessage>
+        <div data-form-error>
+          <AlertMessage severity={notice.severity} className="mb-4" onClose={() => setNotice(null)}>
+            {notice.msg}
+          </AlertMessage>
+        </div>
       )}
       {prefilled && editable && (
         <AlertMessage severity="info" className="mb-4" onClose={() => setPrefilled(false)}>
@@ -545,10 +555,10 @@ export function GoodsReceiptPage() {
                   <TableRow>
                     <TableHead>SKU</TableHead>
                     <TableHead className="w-20 text-right">Còn phải nhận</TableHead>
-                    <TableHead className="w-24 text-right">SL NCC giao</TableHead>
-                    <TableHead className="w-24 text-right">SL đạt</TableHead>
-                    <TableHead className="w-24 text-right">Lỗi, giữ lại</TableHead>
-                    <TableHead className="w-24 text-right">Trả lại ngay</TableHead>
+                    <TableHead className="w-24 text-right">SL NCC giao{editable && <RequiredMark />}</TableHead>
+                    <TableHead className="w-24 text-right">SL đạt{editable && <RequiredMark />}</TableHead>
+                    <TableHead className="w-24 text-right">Lỗi, giữ lại{editable && <RequiredMark />}</TableHead>
+                    <TableHead className="w-24 text-right">Trả lại ngay{editable && <RequiredMark />}</TableHead>
                     <TableHead className="w-20 text-right">Thiếu</TableHead>
                     <TableHead className="min-w-48" data-guide="gr-reason">Lý do</TableHead>
                   </TableRow>
@@ -574,6 +584,8 @@ export function GoodsReceiptPage() {
                       const v = Number(String(live[key]).trim().replace(/[\s.,]/g, ''));
                       return Number.isInteger(v) && v >= 0 ? v : 0;
                     };
+                    // Có thiếu, lỗi hoặc trả lại thì phải ghi lý do (receiptFormSchema)
+                    const needsReason = lineShort > 0 || num('defectKept') > 0 || num('returnedOnSpot') > 0;
                     const diff = receiptDiff({
                       outstanding: editable ? f.outstanding : null,
                       announced: num('announced'),
@@ -622,7 +634,7 @@ export function GoodsReceiptPage() {
                             </>
                           )}
                           {rowErr && (
-                            <p className="mt-1 text-xs text-destructive" role="alert">
+                            <p data-field-error className="mt-1 text-xs text-destructive" role="alert">
                               {rowErr}
                             </p>
                           )}
@@ -641,12 +653,16 @@ export function GoodsReceiptPage() {
                         <TableCell>
                           {editable ? (
                             <div className="grid gap-1">
-                              <Input
-                                {...register(`lines.${i}.reason`)}
-                                aria-label={`Lý do ${name}`}
-                                aria-invalid={Boolean(reasonErr)}
-                                className="h-8"
-                              />
+                              <div className="flex items-center">
+                                <Input
+                                  {...register(`lines.${i}.reason`)}
+                                  aria-label={`Lý do ${name}`}
+                                  aria-required={needsReason || undefined}
+                                  aria-invalid={Boolean(reasonErr)}
+                                  className="h-8"
+                                />
+                                {needsReason && <RequiredMark />}
+                              </div>
                               {reasonErr && <p className="text-xs text-destructive">{reasonErr.message}</p>}
                             </div>
                           ) : (
@@ -772,10 +788,14 @@ function ShortResolutionCard({
     const ne = kind !== 'follow_up' && !n ? (kind === 'close_short' ? 'Nhập lý do đóng thiếu' : 'Ghi rõ kho đếm sai thế nào') : n.length > 500 ? 'Tối đa 500 ký tự' : null;
     setFollowUpError(fe);
     setNoteError(ne);
-    if (fe || ne) return;
+    if (fe || ne) {
+      focusFirstInvalid();
+      return;
+    }
     onSubmit({ kind, followUpNumber: kind === 'follow_up' ? f : undefined, note: n }, (a, b) => {
       setFollowUpError(a);
       setNoteError(b);
+      focusFirstInvalid();
     });
   };
 
@@ -795,11 +815,12 @@ function ShortResolutionCard({
         </RadioGroup>
         {kind === 'follow_up' && (
           <div className="grid gap-1.5 md:max-w-xs">
-            <Label htmlFor="follow-up-number">Số phiếu nhập kho giao bù</Label>
+            <Label htmlFor="follow-up-number" required>Số phiếu nhập kho giao bù</Label>
             <Input
               id="follow-up-number"
               placeholder="NH-000123"
               value={followUp}
+              aria-required
               aria-invalid={Boolean(followUpError)}
               onChange={(e) => setFollowUp(e.target.value)}
             />
@@ -808,11 +829,12 @@ function ShortResolutionCard({
           </div>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor="resolution-note">{kind === 'follow_up' ? 'Ghi chú' : 'Lý do'}</Label>
+          <Label htmlFor="resolution-note" required={kind !== 'follow_up'}>{kind === 'follow_up' ? 'Ghi chú' : 'Lý do'}</Label>
           <Textarea
             id="resolution-note"
             rows={2}
             value={note}
+            aria-required={kind !== 'follow_up' || undefined}
             aria-invalid={Boolean(noteError)}
             onChange={(e) => setNote(e.target.value)}
           />

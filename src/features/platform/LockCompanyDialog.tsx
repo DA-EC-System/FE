@@ -21,6 +21,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import type { Company } from '@/types/company';
 
 const lockSchema = z.object({
@@ -54,7 +55,9 @@ export function LockCompanyDialog({
   }, [company, reset]);
 
   useEffect(() => {
-    if (serverError) setError('reason', { message: serverError });
+    if (!serverError) return;
+    setError('reason', { message: serverError });
+    focusFirstInvalid();
   }, [serverError, setError]);
 
   return (
@@ -82,9 +85,9 @@ export function LockCompanyDialog({
               name="reason"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Lý do khoá</FormLabel>
+                  <FormLabel required>Lý do khoá</FormLabel>
                   <FormControl>
-                    <Textarea rows={3} autoFocus {...field} />
+                    <Textarea required rows={3} autoFocus {...field} />
                   </FormControl>
                   <FormDescription>Lý do được ghi vào nhật ký thao tác nền tảng.</FormDescription>
                   <FormMessage />

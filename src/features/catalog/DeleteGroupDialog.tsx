@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useDeleteGroup, useMoveGroupProducts } from '@/api/catalog.api';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import type { ProductGroup } from '@/types/catalog';
 
 interface DeleteGroupDialogProps {
@@ -34,12 +35,14 @@ export function DeleteGroupDialog({ group, groups, onClose, onDone }: DeleteGrou
   const remove = useDeleteGroup();
   const [targetId, setTargetId] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [targetError, setTargetError] = useState<string | null>(null);
   const targets = groups.filter((g) => g.id !== group?.id);
 
   useEffect(() => {
     if (group) {
       setTargetId('');
       setError(null);
+      setTargetError(null);
     }
   }, [group]);
 
@@ -49,15 +52,21 @@ export function DeleteGroupDialog({ group, groups, onClose, onDone }: DeleteGrou
   const submit = async () => {
     if (!group) return;
     if (!target) {
-      setError('Chọn danh mục nhận sản phẩm');
+      setTargetError('Chọn danh mục nhận sản phẩm');
+      focusFirstInvalid();
       return;
     }
     setError(null);
+    setTargetError(null);
     let moved: number;
     try {
       ({ moved } = await move.mutateAsync({ id: group.id, targetGroupId: target.id }));
     } catch (e) {
-      setError(getProblem(e)?.errors?.targetGroupId ?? problemMessage(e));
+      const fieldError = getProblem(e)?.errors?.targetGroupId;
+      if (fieldError) {
+        setTargetError(fieldError);
+        focusFirstInvalid();
+      } else setError(problemMessage(e));
       return;
     }
     const prefix = `Đã chuyển ${moved} sản phẩm sang ${target.name}`;
@@ -90,9 +99,23 @@ export function DeleteGroupDialog({ group, groups, onClose, onDone }: DeleteGrou
         {error && <AlertMessage severity="warning">{error}</AlertMessage>}
 
         <div className="grid gap-1.5">
-          <Label htmlFor="move-target">Chuyển sản phẩm sang</Label>
-          <Select value={targetId} onValueChange={setTargetId} disabled={busy}>
-            <SelectTrigger id="move-target" className="w-full" aria-label="Chuyển sản phẩm sang">
+          <Label htmlFor="move-target" required>Chuyển sản phẩm sang</Label>
+          <Select
+            value={targetId}
+            onValueChange={(v) => {
+              setTargetId(v);
+              setTargetError(null);
+            }}
+            disabled={busy}
+          >
+            <SelectTrigger
+              id="move-target"
+              className="w-full"
+              aria-label="Chuyển sản phẩm sang"
+              aria-required
+              aria-invalid={Boolean(targetError)}
+              aria-describedby={targetError ? 'move-target-error' : undefined}
+            >
               <SelectValue placeholder="Chọn danh mục sản phẩm" />
             </SelectTrigger>
             <SelectContent>
@@ -103,6 +126,11 @@ export function DeleteGroupDialog({ group, groups, onClose, onDone }: DeleteGrou
               ))}
             </SelectContent>
           </Select>
+          {targetError && (
+            <p id="move-target-error" className="text-sm text-destructive">
+              {targetError}
+            </p>
+          )}
           {!targets.length && (
             <p className="text-sm text-muted-foreground">Chưa có danh mục nào khác. Thêm danh mục mới trước.</p>
           )}

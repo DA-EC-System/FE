@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useReturnCommand, useReturnReasons } from '@/api/returns.api';
 import { getProblem } from '@/api/client';
 import { problemMessage } from '@/api/problemMessages';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { conflictCurrent } from '@/features/identity/shared';
 import type { ReturnRequest } from '@/types/returns';
 import { MAX_REASON } from './shared';
@@ -68,6 +69,7 @@ export function PlatformRejectDialog({ request, open, onClose }: PlatformRejectD
     setAttachmentError(undefined);
     if (picked?.requiresImage && attachments.length === 0) {
       setAttachmentError('Lý do này cần ảnh làm bằng chứng');
+      focusFirstInvalid();
       return;
     }
     try {
@@ -83,7 +85,10 @@ export function PlatformRejectDialog({ request, open, onClose }: PlatformRejectD
       const errors = getProblem(e)?.errors ?? {};
       if (errors.reasonId) form.setError('reasonId', { message: errors.reasonId });
       if (errors.comment) form.setError('comment', { message: errors.comment });
-      if (errors.attachmentIds) setAttachmentError(errors.attachmentIds);
+      if (errors.attachmentIds) {
+        setAttachmentError(errors.attachmentIds);
+        focusFirstInvalid();
+      }
       if (!errors.reasonId && !errors.comment && !errors.attachmentIds) setError(problemMessage(e));
     }
   };
@@ -107,14 +112,14 @@ export function PlatformRejectDialog({ request, open, onClose }: PlatformRejectD
                 render={({ field }) => (
                   <FormItem>
                     <div className="flex items-center gap-1">
-                      <FormLabel>Lý do từ chối</FormLabel>
+                      <FormLabel required>Lý do từ chối</FormLabel>
                       <HelpTip
                         topic="Lý do từ chối"
                         content="Chọn lý do theo danh sách của sàn. Lý do có ghi (cần ảnh) thì phải đính kèm ảnh. Nếu khách khiếu nại và sàn duyệt cho khách, yêu cầu được mở lại."
                       />
                     </div>
                     <FormControl>
-                      <RadioGroup value={field.value} onValueChange={field.onChange} aria-label="Lý do từ chối">
+                      <RadioGroup required value={field.value} onValueChange={field.onChange} aria-label="Lý do từ chối">
                         {reasons.data.items.map((r) => (
                           <div key={r.id} className="flex items-center gap-3">
                             <RadioGroupItem id={`reject-reason-${r.id}`} value={r.id} />
@@ -144,8 +149,8 @@ export function PlatformRejectDialog({ request, open, onClose }: PlatformRejectD
                 </FormItem>
               )}
             />
-            <div className="grid gap-2">
-              <Label>Ảnh bằng chứng{picked?.requiresImage ? ' (bắt buộc)' : ''}</Label>
+            <div className="grid gap-2" data-field-error={attachmentError ? true : undefined}>
+              <Label required={picked?.requiresImage}>Ảnh bằng chứng</Label>
               <AttachmentField
                 value={attachments}
                 onChange={(next) => {

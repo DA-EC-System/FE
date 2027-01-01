@@ -106,11 +106,12 @@ function DeleteContent({ shop, onClose, onStale }: { shop: Shop } & Omit<ShopDel
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className="grid gap-2">
-        <Label htmlFor="shop-delete-confirm">
+        <Label htmlFor="shop-delete-confirm" required>
           Gõ <span className="font-mono font-semibold">{DELETE_CONFIRM_WORD}</span> để xác nhận
         </Label>
         <Input
           id="shop-delete-confirm"
+          required
           ref={inputRef}
           value={typed}
           autoComplete="off"

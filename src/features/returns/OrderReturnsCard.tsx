@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useFieldArray, useForm, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Undo2 } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { Money } from '@/components/common/Money';
+import { RequiredMark } from '@/components/common/RequiredMark';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useFocusInvalidOnSubmit } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -125,6 +127,8 @@ function CreateReturnDialog({
   });
   const { fields } = useFieldArray({ control: form.control, name: 'lines' });
   const [error, setError] = useState<string | null>(null);
+  // Form có transform: ép về kiểu ô nhập, hook chỉ đọc submitCount và errors
+  useFocusInvalidOnSubmit(form.control as unknown as Control<CreateReturnInputForm>);
 
   useEffect(() => create.reset(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -169,7 +173,10 @@ function CreateReturnDialog({
                     <TableHead>Sản phẩm</TableHead>
                     <TableHead className="w-24 text-right">Đã giao</TableHead>
                     <TableHead className="w-28 text-right">Còn trả được</TableHead>
-                    <TableHead className="w-28">SL trả</TableHead>
+                    <TableHead className="w-28">
+                      SL trả
+                      <RequiredMark />
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -186,6 +193,7 @@ function CreateReturnDialog({
                         <TableCell>
                           <Input
                             inputMode="numeric"
+                            aria-required
                             aria-label={`SL trả ${l.sku}`}
                             aria-invalid={Boolean(errors.lines?.[i]?.quantity)}
                             {...form.register(`lines.${i}.quantity`)}
@@ -200,7 +208,7 @@ function CreateReturnDialog({
                 </TableBody>
               </Table>
             </div>
-            {linesError && <p className="text-sm text-destructive">{linesError}</p>}
+            {linesError && <p className="text-sm text-destructive" data-field-error>{linesError}</p>}
             <p className="text-sm text-muted-foreground">
               Tiền hoàn dự kiến theo đơn giá:{' '}
               <Money
@@ -211,9 +219,10 @@ function CreateReturnDialog({
               />
             </p>
             <div className="grid gap-2">
-              <Label htmlFor="return-reason">Lý do trả hàng</Label>
+              <Label htmlFor="return-reason" required>Lý do trả hàng</Label>
               <Textarea
                 id="return-reason"
+                required
                 rows={2}
                 maxLength={MAX_REASON}
                 data-testid="return-reason"

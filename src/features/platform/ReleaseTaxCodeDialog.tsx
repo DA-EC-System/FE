@@ -15,6 +15,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import type { Company } from '@/types/company';
 
 const releaseSchema = z.object({
@@ -45,7 +46,9 @@ export function ReleaseTaxCodeDialog({ company, loading, serverError, onSubmit, 
   }, [company, reset]);
 
   useEffect(() => {
-    if (serverError) setError('reason', { message: serverError });
+    if (!serverError) return;
+    setError('reason', { message: serverError });
+    focusFirstInvalid();
   }, [serverError, setError]);
 
   return (
@@ -69,9 +72,9 @@ export function ReleaseTaxCodeDialog({ company, loading, serverError, onSubmit, 
               name="reason"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Lý do gỡ</FormLabel>
+                  <FormLabel required>Lý do gỡ</FormLabel>
                   <FormControl>
-                    <Textarea rows={3} autoFocus {...field} />
+                    <Textarea required rows={3} autoFocus {...field} />
                   </FormControl>
                   <FormDescription>Lý do được ghi vào nhật ký thao tác nền tảng và gửi cho CEO.</FormDescription>
                   <FormMessage />

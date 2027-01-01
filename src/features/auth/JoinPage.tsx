@@ -13,6 +13,7 @@ import { authApi } from '@/api/auth.api';
 import { joinApi } from '@/api/identity.api';
 import { getErrorMessage, getProblem, retryAfterSeconds } from '@/api/client';
 import { codeMessage, problemMessage } from '@/api/problemMessages';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { ROUTES } from '@/router/routes';
 import { useAuthStore } from '@/stores/authStore';
 import { formatDateTime } from '@/utils/format';
@@ -155,6 +156,7 @@ export function JoinPage() {
     const known = fields.filter((name) => problem?.errors?.[name]);
     if (setFieldError && known.length) {
       known.forEach((name) => setFieldError(name as Path<T>, { message: problem!.errors![name] }));
+      focusFirstInvalid();
       return;
     }
     setError(problemMessage(e));
@@ -332,8 +334,8 @@ function InfoStep({
   return (
     <Form {...form}>
       <form onSubmit={submit} noValidate className="grid gap-4">
-        <FormTextField control={form.control} name="email" label="Email" type="email" autoComplete="email" autoFocus />
-        <FormTextField control={form.control} name="fullName" label="Họ tên" autoComplete="name" />
+        <FormTextField control={form.control} name="email" label="Email" required type="email" autoComplete="email" autoFocus />
+        <FormTextField control={form.control} name="fullName" label="Họ tên" required autoComplete="name" />
         <Button type="submit" size="lg" className="mt-2" disabled={busy || cooldown > 0}>
           {busy ? 'Đang gửi...' : waitLabel(cooldown, 'Gửi mã xác minh')}
         </Button>
@@ -366,6 +368,7 @@ function CodeStep({
           control={form.control}
           name="code"
           label={`Mã xác minh đã gửi tới ${email}`}
+          required
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={6}
@@ -419,6 +422,7 @@ function PasswordStep({
               control={form.control}
               name="password"
               label="Mật khẩu hiện tại"
+              required
               password
               autoComplete="current-password"
               autoFocus
@@ -430,6 +434,7 @@ function PasswordStep({
               control={form.control}
               name="password"
               label="Đặt mật khẩu"
+              required
               password
               autoComplete="new-password"
               description="Tối thiểu 8 ký tự, có chữ và số."
@@ -439,6 +444,7 @@ function PasswordStep({
               control={form.control}
               name="confirmPassword"
               label="Nhập lại mật khẩu"
+              required
               password
               autoComplete="new-password"
             />

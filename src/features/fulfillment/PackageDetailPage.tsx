@@ -31,6 +31,7 @@ import { conflictCurrent } from '@/features/identity/shared';
 import { DetailGrid, PageError, PageLoading } from '@/features/purchasing/parts';
 import { sourceLabel } from '@/features/sales/shared';
 import { OrderSyncButton } from '@/features/sales/OrderSyncButton';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { useAuth } from '@/hooks/useAuth';
 import { useCan, useTransitionActor } from '@/hooks/usePermission';
 import { PERMISSIONS } from '@/utils/permissions';
@@ -113,12 +114,15 @@ export function PackageDetailPage() {
       if (lineErrors) {
         setScanErrors(lineErrors);
         setError(problem?.errors?.code ?? null);
+        focusFirstInvalid();
         return;
       }
       const fieldError = problem?.errors ? Object.values(problem.errors)[0] : undefined;
       const message = problemMessage(e, cmd.kind === 'ready' ? 'rts' : undefined);
-      if (pending) setError(fieldError ?? message);
-      else toast.error(message);
+      if (pending) {
+        setError(fieldError ?? message);
+        focusFirstInvalid();
+      } else toast.error(message);
     }
   };
 
@@ -209,7 +213,11 @@ export function PackageDetailPage() {
   const submitCode = () => {
     if (pending?.kind !== 'code') return;
     const v = code.trim();
-    if (!v) return setError(sealedLost ? 'Nhập ghi chú' : 'Nhập mã khiếu nại');
+    if (!v) {
+      setError(sealedLost ? 'Nhập ghi chú' : 'Nhập mã khiếu nại');
+      focusFirstInvalid();
+      return;
+    }
     void run({ kind: 'report-lost', claimCode: v }, `Đã báo thất lạc ${p.code}, chờ người khác xác nhận`);
   };
 
@@ -221,7 +229,7 @@ export function PackageDetailPage() {
     setScanErrors(blocked ? checked.errors : null);
     const codeMissing = pending.action === 'receive-return' && !v;
     setError(codeMissing ? 'Quét hoặc nhập mã' : null);
-    if (blocked || codeMissing) return;
+    if (blocked || codeMissing) return focusFirstInvalid();
     if (pending.action === 'found') return void run({ kind: 'found', lines: checked.lines }, `Đã nhận kiện tìm thấy ${p.code}`);
     void run({ kind: 'receive-return', code: v, lines: checked.lines }, `Đã nhận hàng hoàn ${p.code}`);
   };
@@ -539,8 +547,16 @@ export function PackageDetailPage() {
               submitCode();
             }}
           >
-            <Label htmlFor="package-code-input">{pending?.kind === 'code' ? pending.label : ''}</Label>
-            <Input id="package-code-input" value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={Boolean(error)} />
+            <Label htmlFor="package-code-input" required>
+              {pending?.kind === 'code' ? pending.label : ''}
+            </Label>
+            <Input
+              id="package-code-input"
+              aria-required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              aria-invalid={Boolean(error)}
+            />
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter className="mt-2">
               <Button type="button" variant="outline" onClick={() => setPending(null)}>
@@ -573,12 +589,26 @@ export function PackageDetailPage() {
           >
             {pending?.kind === 'scan' && pending.action === 'receive-return' && (
               <div className="grid gap-2">
-                <Label htmlFor="package-code-input">Mã kiện hoặc mã vận đơn</Label>
-                <Input id="package-code-input" value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={Boolean(error)} />
+                <Label htmlFor="package-code-input" required>
+                  Mã kiện hoặc mã vận đơn
+                </Label>
+                <Input
+                  id="package-code-input"
+                  aria-required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  aria-invalid={Boolean(error)}
+                />
               </div>
             )}
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <ScannedLines rows={scanRows} onChange={setScanRows} errors={scanErrors} disabled={command.isPending} />
+            {error && (
+              <p className="text-sm text-destructive" data-form-error>
+                {error}
+              </p>
+            )}
+            <div data-field-error={scanErrors && !Object.keys(scanErrors).some((k) => k.endsWith('.quantity')) ? true : undefined}>
+              <ScannedLines rows={scanRows} onChange={setScanRows} errors={scanErrors} disabled={command.isPending} />
+            </div>
             <DialogFooter className="mt-2">
               <Button type="button" variant="outline" onClick={() => setPending(null)}>
                 Huỷ

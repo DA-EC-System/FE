@@ -12,6 +12,7 @@ import { Form } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProductSettings, useUpdateProductSettings } from '@/api/catalog.api';
 import { getErrorMessage, getProblem } from '@/api/client';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { useCan } from '@/hooks/usePermission';
 import { PERMISSIONS } from '@/utils/permissions';
 import { renderSku, skuPatternError } from '@/utils/sku';
@@ -97,6 +98,7 @@ function SettingsFormView({ settings, onConflict }: { settings: ProductSettings;
           suggestErrors.forEach(([key, message]) => setFieldError(`suggest.${key}`, { message }));
           if (fields.skuPattern) setFieldError('skuPattern', { message: fields.skuPattern });
           if (!fields.skuPattern && !suggestErrors.length) setError(getErrorMessage(e));
+          else focusFirstInvalid();
         },
       },
     );
@@ -120,6 +122,7 @@ function SettingsFormView({ settings, onConflict }: { settings: ProductSettings;
               control={control}
               name="skuPattern"
               label="Mẫu SKU"
+              required={canEdit}
               disabled={!canEdit}
               hint="{SEQ:n} là số thứ tự, đệm 0 cho đủ n chữ số (bắt buộc đúng một lần); {VAL} là mã các giá trị phân loại nối bằng dấu gạch; chữ cố định gồm A-Z, 0-9, - và _."
               description="Chỉ áp dụng cho SKU sinh sau khi lưu; SKU đã có giữ nguyên."

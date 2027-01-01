@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { focusFirstInvalid } from '@/lib/formFocus';
 import { formatMoneyInput, parseMoney, priceText } from '@/utils/price';
 import type { ListingRow } from '@/types/shop';
 import { PRICE_SOURCE_LABEL } from './listingPrice';
@@ -43,18 +44,28 @@ export function PriceOverrideDialog({ row, saving, fieldError, error, onSave, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variantId]);
 
+  // Lỗi BE về qua prop sau khi lưu
+  useEffect(() => {
+    if (fieldError) focusFirstInvalid();
+  }, [fieldError]);
+
+  const showInputError = (message: string) => {
+    setInputError(message);
+    focusFirstInvalid();
+  };
+
   const submit = () => {
     const parsed = parseMoney(text);
     if (!parsed.ok) {
-      setInputError(parsed.error);
+      showInputError(parsed.error);
       return;
     }
     if (parsed.value === null) {
-      setInputError('Nhập giá bán');
+      showInputError('Nhập giá bán');
       return;
     }
     if (parsed.value <= 0) {
-      setInputError('Giá phải lớn hơn 0');
+      showInputError('Giá phải lớn hơn 0');
       return;
     }
     setInputError(null);
@@ -88,9 +99,10 @@ export function PriceOverrideDialog({ row, saving, fieldError, error, onSave, on
           </p>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor="price-override">Giá bán (đồng)</Label>
+          <Label htmlFor="price-override" required>Giá bán (đồng)</Label>
           <MoneyInput
             id="price-override"
+            required
             value={text}
             aria-invalid={shownError ? true : undefined}
             aria-describedby={shownError ? 'price-override-error' : undefined}

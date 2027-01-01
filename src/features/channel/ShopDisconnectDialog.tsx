@@ -160,11 +160,12 @@ function DisconnectContent({ shop, companyId, onClose, onConflict }: { shop: Sho
         </Label>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="disconnect-confirm">
+        <Label htmlFor="disconnect-confirm" required>
           Gõ <span className="font-mono font-semibold">{CONFIRM_WORD}</span> để xác nhận
         </Label>
         <Input
           id="disconnect-confirm"
+          required
           value={typed}
           autoComplete="off"
           onChange={(e) => setTyped(e.target.value)}
