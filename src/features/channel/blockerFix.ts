@@ -31,7 +31,7 @@ export interface BlockerFixContext {
 
 const VARIANT_FIELD_LABEL = { price: 'Sửa giá', weight: 'Sửa cân nặng', dimensions: 'Sửa kích thước' } as const;
 /** Ô của bảng biến thể cho từng trường (BulkField) */
-const VARIANT_FIELD_CELL = { price: 'standardPrice', weight: 'weightG', dimensions: 'lengthMm' } as const;
+const VARIANT_FIELD_CELL = { price: 'targetNetPrice', weight: 'weightG', dimensions: 'lengthMm' } as const;
 
 const PRODUCT_FIELD = {
   images: { label: 'Sửa ảnh', id: SHARED_TARGETS.images },

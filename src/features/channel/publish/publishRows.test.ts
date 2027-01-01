@@ -130,14 +130,14 @@ describe('stockToPushText (§18.9 R3)', () => {
 });
 
 describe('priceNote', () => {
-  const v = { standardPrice: 100_000, targetNetPrice: 120_000 };
+  const v = { targetNetPrice: 120_000 };
   const num = (n: number) => n.toLocaleString('vi-VN');
   it('giá bộ lọc nêu giá muốn thực nhận, không nêu giá chuẩn (174.000 tính từ 120.000)', () => {
     expect(priceNote({ price: 174_000, priceSource: 'shop' }, v)).toBe(`Từ giá muốn thực nhận ${num(120_000)}, cộng phí và thuế`);
     expect(priceNote({ price: 174_000, priceSource: 'shop' }, { ...v, targetNetPrice: null })).toBe('Tính theo phí và thuế của gian hàng');
   });
   it('giá chuẩn, giá đặt tay, chưa có giá', () => {
-    expect(priceNote({ price: 100_000, priceSource: 'standard' }, v)).toBe('Theo giá chuẩn');
+    expect(priceNote({ price: 100_000, priceSource: 'standard' }, v)).toContain('điền giá muốn thực nhận');
     expect(priceNote({ price: 999_000, priceSource: 'override' }, v)).toBe('Giá đặt tay');
     expect(priceNote({ price: null, priceSource: 'shop' }, v)).toBeNull();
   });

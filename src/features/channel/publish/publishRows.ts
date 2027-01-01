@@ -154,22 +154,22 @@ export function withPreview(view: PriceView, preview: Pick<PushPreviewRow, 'list
 
 /**
  * Ghi chú cạnh giá niêm yết: giá này ở đâu ra (FE#461). Nêu đúng số gốc theo `priceSource` (Documents/21 §18.6.7): `shop`
- * là bộ lọc giá tính từ giá muốn thực nhận, không phải từ giá chuẩn; `standard` mới là giá chuẩn. null khi không có gì cần nói
+ * là bộ lọc giá tính từ giá muốn thực nhận, không phải từ `standardPrice`; `standard` là giá bán đang lưu của SKU ghép từ sàn. null khi không có gì cần nói
  */
 export function priceNote(
   row: Pick<ProductListingRow, 'price' | 'priceSource'>,
-  variant: { standardPrice: number | null; targetNetPrice: number | null } | undefined,
+  variant: { targetNetPrice: number | null } | undefined,
 ): string | null {
   if (row.price === null) return null;
   const num = (v: number) => v.toLocaleString('vi-VN');
-  const { standardPrice = null, targetNetPrice = null } = variant ?? {};
+  const targetNetPrice = variant?.targetNetPrice ?? null;
   switch (row.priceSource) {
     case 'override':
       return 'Giá đặt tay';
     case 'shop':
       return targetNetPrice === null ? 'Tính theo phí và thuế của gian hàng' : `Từ giá muốn thực nhận ${num(targetNetPrice)}, cộng phí và thuế`;
     case 'standard':
-      return standardPrice === null || standardPrice === row.price ? 'Theo giá chuẩn' : `Làm tròn từ giá chuẩn ${num(standardPrice)}`;
+      return 'Giá đang lưu của SKU; điền giá muốn thực nhận để tính theo phí';
     default:
       return null;
   }

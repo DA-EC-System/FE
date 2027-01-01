@@ -1,7 +1,7 @@
 import type { ProductVariant } from '@/types/catalog';
 
 /** Ô của hộp Thông tin SKU chép được từ SKU cùng sản phẩm */
-export const COPY_FIELDS = ['standardPrice', 'targetNetPrice', 'weightG', 'lengthMm', 'widthMm', 'heightMm'] as const;
+export const COPY_FIELDS = ['targetNetPrice', 'weightG', 'lengthMm', 'widthMm', 'heightMm'] as const;
 export type CopyField = (typeof COPY_FIELDS)[number];
 
 type Facts = Pick<ProductVariant, 'id' | 'sku' | 'businessStatus' | CopyField>;
@@ -25,7 +25,6 @@ export function siblingToCopy(variant: Facts, siblings: readonly Facts[]): { fro
 /** Nhãn ngắn của các ô sẽ chép, cho câu gợi ý */
 export function copyFieldsText(fields: readonly CopyField[]): string {
   const parts: string[] = [];
-  if (fields.includes('standardPrice')) parts.push('giá chuẩn');
   if (fields.includes('targetNetPrice')) parts.push('giá muốn thực nhận');
   if (fields.includes('weightG')) parts.push('cân nặng');
   if (fields.some((f) => f === 'lengthMm' || f === 'widthMm' || f === 'heightMm')) parts.push('kích thước gói');

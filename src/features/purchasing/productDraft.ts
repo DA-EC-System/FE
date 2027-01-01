@@ -7,7 +7,7 @@ import type {
   VariantFactsInput,
 } from '@/types/purchasing';
 import type { SpecDrafts } from '@/features/catalog/specs/specValues';
-import { isMeasureField, parseMeasure, type MeasureField } from '@/utils/measure';
+import { isMeasureField, measureText, parseMeasure, type MeasureField } from '@/utils/measure';
 import { parseGroupedInteger } from '@/utils/price';
 
 /**
@@ -19,7 +19,6 @@ import { parseGroupedInteger } from '@/utils/price';
 /** Thứ tự cột trên bảng Biến thể (bản phác `soan-truoc-va-phieu-nhap-kho.html`) */
 export const FACT_KEYS: readonly VariantFactKey[] = [
   'targetNetPrice',
-  'standardPrice',
   'weightG',
   'lengthMm',
   'widthMm',
@@ -27,10 +26,9 @@ export const FACT_KEYS: readonly VariantFactKey[] = [
   'minQty',
 ];
 
-/** Chữ theo Documents/29 mục 2; "Giá chuẩn" giữ theo chốt 21/11/2026 câu 5 */
+/** Chữ theo Documents/29 mục 2 */
 export const FACT_LABELS: Record<VariantFactKey, string> = {
   targetNetPrice: 'Giá muốn thực nhận',
-  standardPrice: 'Giá chuẩn',
   weightG: 'Cân nặng',
   lengthMm: 'Dài',
   widthMm: 'Rộng',
@@ -44,7 +42,6 @@ export const FACT_LABELS: Record<VariantFactKey, string> = {
  */
 const RULES: Record<Exclude<VariantFactKey, MeasureField>, { min: number; max: number; message: string }> = {
   targetNetPrice: { min: 0, max: 1_000_000_000_000, message: 'Giá muốn thực nhận là số nguyên đồng ≥ 0' },
-  standardPrice: { min: 0, max: 1_000_000_000_000, message: 'Giá chuẩn là số nguyên đồng ≥ 0' },
   minQty: { min: 0, max: 1_000_000, message: 'Ngưỡng tồn là số nguyên ≥ 0' },
 };
 
@@ -52,7 +49,6 @@ export type FactsDraft = Record<VariantFactKey, string>;
 
 export const EMPTY_FACTS: FactsDraft = {
   targetNetPrice: '',
-  standardPrice: '',
   weightG: '',
   lengthMm: '',
   widthMm: '',
@@ -61,7 +57,7 @@ export const EMPTY_FACTS: FactsDraft = {
 };
 
 export function factsDraft(f: VariantFacts): FactsDraft {
-  return Object.fromEntries(FACT_KEYS.map((k) => [k, f[k] === null ? '' : String(f[k])])) as FactsDraft;
+  return Object.fromEntries(FACT_KEYS.map((k) => [k, measureText(k, f[k])])) as FactsDraft;
 }
 
 /**

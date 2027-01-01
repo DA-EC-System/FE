@@ -18,28 +18,27 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { useSaveGuard } from '@/hooks/useSaveGuard';
 import { PERMISSIONS } from '@/utils/permissions';
 import { formatCurrency } from '@/utils/format';
+import { isMeasureField, measureText, showMeasure } from '@/utils/measure';
 import type { BulkEditRow, BulkField, BulkSaveResult, BulkSaveRow } from '@/types/catalog';
 
 const FIELD_LABELS: Record<BulkField, string> = {
-  standardPrice: 'Giá chuẩn',
   targetNetPrice: 'Giá muốn thực nhận',
   minQty: 'Ngưỡng tồn',
-  weightG: 'Khối lượng (g)',
-  lengthMm: 'Dài (mm)',
-  widthMm: 'Rộng (mm)',
-  heightMm: 'Cao (mm)',
+  weightG: 'Cân nặng cả gói (g)',
+  lengthMm: 'Dài gói (cm)',
+  widthMm: 'Rộng gói (cm)',
+  heightMm: 'Cao gói (cm)',
 };
 const FIELDS = Object.keys(FIELD_LABELS) as BulkField[];
 const FIELD_HELP: Partial<Record<BulkField, string>> = {
-  standardPrice: 'Giá chuẩn của SKU (VND). Gợi ý tính từ giá nhập gần nhất nhân hệ số lãi (theo danh mục sản phẩm hoặc công ty).',
   targetNetPrice:
     'Số tiền muốn nhận về mỗi món sau phí sàn (VND); giá niêm yết từng sàn tính ngược từ số này. Gợi ý: giá nhập gần nhất × hệ số lãi, hoặc theo SKU cùng sản phẩm.',
   minQty: 'Số có thể bán xuống tới số này thì gợi ý nhập hàng. Gợi ý tính từ tốc độ bán, số ngày nhà cung cấp giao và tồn dự phòng.',
-  weightG: 'Dùng tính phí vận chuyển. Gợi ý lấy theo SKU cùng sản phẩm gần nhất.',
+  weightG: 'Cả hàng lẫn bao bì, sàn dùng tính phí vận chuyển. Gợi ý lấy theo SKU cùng sản phẩm gần nhất.',
 };
 
 const showNumber = (field: BulkField, n: number) =>
-  field === 'standardPrice' || field === 'targetNetPrice' ? formatCurrency(n) : n.toLocaleString('vi-VN');
+  field === 'targetNetPrice' ? formatCurrency(n) : isMeasureField(field) ? showMeasure(field, n) : n.toLocaleString('vi-VN');
 
 const failureText = (f: BulkSaveResult['failed'][number], field: BulkField) => f.errors?.[field] ?? f.message;
 
@@ -209,14 +208,14 @@ export function BulkEditPage({ onExit }: { onExit: () => void }) {
       header: FIELD_LABELS[field],
       help: FIELD_HELP[field],
       numeric: true,
-      className: field === 'standardPrice' || field === 'targetNetPrice' ? 'min-w-32' : 'min-w-24',
+      className: field === 'targetNetPrice' ? 'min-w-32' : 'min-w-24',
       render: (row) => {
         const v = row.current[field];
         return v === null ? <span className="text-muted-foreground">—</span> : showNumber(field, v);
       },
       edit: {
-        money: field === 'standardPrice' || field === 'targetNetPrice',
-        raw: (row) => (row.current[field] === null ? '' : String(row.current[field])),
+        money: field === 'targetNetPrice',
+        raw: (row) => measureText(field, row.current[field]),
         parse: (raw) => parseVariantField(field, raw),
         readOnly: () => (field === 'minQty' && !canReorder ? 'Cần quyền đặt ngưỡng tồn' : false),
         extra: (row, { locked, save: saveRaw }) => {
@@ -231,7 +230,7 @@ export function BulkEditPage({ onExit }: { onExit: () => void }) {
                 className="inline-flex items-center gap-1 rounded border border-info-border bg-info-soft px-1.5 py-0.5 text-xs text-info-text hover:border-info disabled:cursor-not-allowed disabled:opacity-60"
                 title={locked ? `${s.basis}. Mở khoá để lưu gợi ý.` : s.basis}
                 aria-label={`Lưu gợi ý ${label}: ${showNumber(field, s.value)}. ${s.basis}`}
-                onClick={() => saveRaw(String(s.value))}
+                onClick={() => saveRaw(measureText(field, s.value))}
               >
                 <span className="font-medium">gợi ý</span>
                 <span className="tabular-nums">{showNumber(field, s.value)}</span>
@@ -294,7 +293,7 @@ export function BulkEditPage({ onExit }: { onExit: () => void }) {
     <div>
       <PageHeader
         title="Sửa hàng loạt"
-        subtitle="Sửa giá chuẩn, ngưỡng tồn, khối lượng và kích thước của nhiều SKU ngay trong bảng. Mỗi ô lưu ngay khi bấm Enter."
+        subtitle="Sửa giá muốn thực nhận, ngưỡng tồn, cân nặng và kích thước gói của nhiều SKU ngay trong bảng. Mỗi ô lưu ngay khi bấm Enter."
         help="Bảng mặc định khoá để không sửa nhầm khi cuộn; bấm Khoá sửa (Ctrl+E) để mở. Ô có nhãn gợi ý chỉ được lưu khi bạn bấm gợi ý hoặc áp dụng. Ô lỗi giữ nguyên số đã gõ, các ô khác vẫn lưu."
         action={
           <Button variant="outline" onClick={onExit}>

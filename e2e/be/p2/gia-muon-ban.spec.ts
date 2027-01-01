@@ -77,15 +77,15 @@ test('bảng biến thể mặc định khoá: bấm đúp không mở ô sửa'
   test.skip(Boolean(boQua), boQua);
   const khoa = page.getByRole('button', { name: 'Khoá sửa', exact: true });
   await expect(khoa).toHaveAttribute('aria-pressed', 'true');
-  await expect(sku().getByTestId('variant-price')).toHaveAttribute('aria-readonly', 'true');
-  await sku().getByTestId('variant-price').dblclick();
+  await expect(sku().getByTestId('variant-target-price')).toHaveAttribute('aria-readonly', 'true');
+  await sku().getByTestId('variant-target-price').dblclick();
   await expect(page.locator('[data-grid-editor]')).toHaveCount(0);
   // Đang khoá, gõ vào ô cũng không mở
   await page.keyboard.type('5');
   await expect(page.locator('[data-grid-editor]')).toHaveCount(0);
 });
 
-test('mở khoá, sửa giá chuẩn và giá muốn bán từng ô: Enter lưu ngay, tải lại vẫn còn', async () => {
+test('mở khoá, sửa giá muốn thực nhận từng ô: Enter lưu ngay, tải lại vẫn còn', async () => {
   test.skip(Boolean(boQua), boQua);
   const khoa = page.getByRole('button', { name: 'Khoá sửa', exact: true });
   await khoa.click();
@@ -94,14 +94,14 @@ test('mở khoá, sửa giá chuẩn và giá muốn bán từng ô: Enter lưu 
     page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname.endsWith(`/variants/${variantId}`));
 
   // Bấm đúp mở ô, Enter lưu
-  await sku().getByTestId('variant-price').dblclick();
-  const oGia = page.getByRole('textbox', { name: /^Giá chuẩn / });
+  await sku().getByTestId('variant-target-price').dblclick();
+  const oGia = page.getByRole('textbox', { name: /^Giá muốn thực nhận / });
   await oGia.fill('199.000');
   let res = luu();
   await oGia.press('Enter');
   expect((await res).status()).toBe(200);
   await expect(page.locator('[data-grid-editor]')).toHaveCount(0);
-  await expect(sku().getByTestId('variant-price')).toContainText('199.000');
+  await expect(sku().getByTestId('variant-target-price')).toContainText('199.000');
 
   // Gõ đè trên ô đang chọn, Enter lưu
   await sku().getByTestId('variant-target-price').click();
@@ -114,7 +114,7 @@ test('mở khoá, sửa giá chuẩn và giá muốn bán từng ô: Enter lưu 
 
   // Số chữ sai: không gửi, ô vẫn mở kèm lỗi
   await sku().getByTestId('variant-weight').dblclick();
-  const oKhoiLuong = page.getByRole('textbox', { name: /^Khối lượng \(g\) / });
+  const oKhoiLuong = page.getByRole('textbox', { name: /^Cân nặng cả gói \(g\) / });
   await oKhoiLuong.fill('60000');
   await oKhoiLuong.press('Enter');
   await expect(oKhoiLuong).toHaveAttribute('aria-invalid', 'true');
@@ -122,12 +122,11 @@ test('mở khoá, sửa giá chuẩn và giá muốn bán từng ô: Enter lưu 
   await oKhoiLuong.press('Escape');
 
   await page.reload();
-  await expect(sku().getByTestId('variant-price')).toContainText('199.000');
   await expect(sku().getByTestId('variant-target-price')).toContainText('170.000');
   // Trạng thái mở khoá nhớ theo bảng
   await expect(page.getByRole('button', { name: 'Khoá sửa', exact: true })).toHaveAttribute('aria-pressed', 'false');
   const v = (await chiTiet()).variants[0]!;
-  expect(v).toMatchObject({ standardPrice: 199000, targetNetPrice: 170000 });
+  expect(v).toMatchObject({ targetNetPrice: 170000 });
   expect(v.missing).not.toContain('price');
   expect(v).not.toMatchObject({ weightG: 60000 });
 });
@@ -148,7 +147,7 @@ test('sửa hàng loạt: mở khoá, sửa khối lượng một ô, Enter lưu
   await page.keyboard.press('Control+e');
   await expect(khoa).toHaveAttribute('aria-pressed', 'false');
   await dong().locator('[data-col-id=weightG]').dblclick();
-  const o = page.getByRole('textbox', { name: `Khối lượng (g) ${ma}` });
+  const o = page.getByRole('textbox', { name: `Cân nặng cả gói (g) ${ma}` });
   await o.fill('350');
   const res = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname.endsWith('/catalog/variants/bulk'));
   await o.press('Enter');

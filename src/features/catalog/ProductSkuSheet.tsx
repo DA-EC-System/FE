@@ -14,7 +14,7 @@ import type { ProductVariant } from '@/types/catalog';
 import type { ProductListingRow } from '@/types/shop';
 import { platformLabel } from './platformCategory';
 
-const PRICE_SOURCE_LABELS = { standard: 'giá chuẩn', shop: 'giá theo gian hàng', override: 'giá đặt tay' } as const;
+const PRICE_SOURCE_LABELS = { standard: 'giá đang bán', shop: 'giá theo gian hàng', override: 'giá đặt tay' } as const;
 
 interface Props {
   companyId: string;
@@ -23,7 +23,7 @@ interface Props {
   rows: ProductListingRow[];
   /** Tab mở sẵn: bấm mã SKU mở Tồn kho, bấm tóm tắt gian hàng mở Gian hàng */
   tab: 'stock' | 'shops';
-  /** "200 g · 300×250×20 mm" (cột đã chuyển từ bảng sang ngăn này, audit FE#405) */
+  /** "200 g · 30 × 25 × 2 cm" (cột đã chuyển từ bảng sang ngăn này, audit FE#405) */
   specText: (v: ProductVariant) => string;
   canStock: boolean;
   canShop: boolean;
@@ -47,11 +47,9 @@ export function ProductSkuSheet({ companyId, variant, rows, tab, specText, canSt
         </SheetHeader>
         {variant && (
           <dl className="mx-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md border p-3 text-sm" data-testid="sku-info">
-            <dt className="text-muted-foreground">Giá chuẩn</dt>
-            <dd className="text-right tabular-nums">{priceText(variant.standardPrice)}</dd>
             <dt className="text-muted-foreground">Giá muốn thực nhận</dt>
             <dd className="text-right tabular-nums">{priceText(variant.targetNetPrice)}</dd>
-            <dt className="text-muted-foreground">Cân nặng · kích thước</dt>
+            <dt className="text-muted-foreground">Cân nặng · kích thước gói</dt>
             <dd className="text-right tabular-nums" data-testid="variant-spec">
               {specText(variant)}
             </dd>

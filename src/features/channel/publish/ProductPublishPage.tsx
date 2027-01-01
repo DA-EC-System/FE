@@ -326,8 +326,18 @@ function ShopPicker({
       </AlertMessage>
     );
   }
+  const usableShops = shops.filter((s) => isUsable(s.status));
+  const nothingLeft = usableShops.length > 0 && usableShops.every((s) => { const x = shopSummary(rows, s.id); return x.total > 0 && x.onPlatform === x.total; });
   return (
     <div className="grid gap-4">
+      {nothingLeft && (
+        <AlertMessage severity="success">
+          Mọi SKU đã có trên các gian hàng đang kết nối, không còn gì để đăng.{' '}
+          <Link className="font-medium underline" to={`${ROUTES.company.catalogProduct(companyId, product.id)}?tab=${usableShops[0]!.platform}`}>
+            Xem trên sàn
+          </Link>
+        </AlertMessage>
+      )}
       {platforms.map((p) => {
         const st = status.get(p);
         const label = platformLabel(p, shops.find((s) => s.platform === p)?.platformName);
@@ -345,6 +355,8 @@ function ShopPicker({
                   const usable = isUsable(s.status);
                   const sum = shopSummary(rows, s.id);
                   const rd = readiness?.find((x) => x.shopId === s.id);
+                  // Mọi SKU đã lên gian hàng này: không còn gì để chọn. Đã chọn sẵn từ link (bổ sung attribute) thì vẫn bỏ được
+                  const full = sum.total > 0 && sum.onPlatform === sum.total;
                   const id = `pick-${s.id}`;
                   return (
                     <label
@@ -352,11 +364,11 @@ function ShopPicker({
                       htmlFor={id}
                       className={cn(
                         'flex min-h-14 items-start gap-3 rounded-lg border p-3 text-sm',
-                        usable ? 'cursor-pointer hover:border-primary' : 'opacity-60',
+                        usable && (!full || selected.has(s.id)) ? 'cursor-pointer hover:border-primary' : 'opacity-60',
                         selected.has(s.id) && 'border-primary bg-accent',
                       )}
                     >
-                      <Checkbox id={id} className="mt-0.5" disabled={!usable} checked={selected.has(s.id)} onCheckedChange={(v) => onToggle(s.id, v === true)} />
+                      <Checkbox id={id} className="mt-0.5" disabled={!usable || (full && !selected.has(s.id))} checked={selected.has(s.id)} onCheckedChange={(v) => onToggle(s.id, v === true)} />
                       <span className="grid gap-0.5">
                         <span className="font-medium">{shopDisplayName(s)}</span>
                         <span className="text-muted-foreground">

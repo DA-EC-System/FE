@@ -125,8 +125,8 @@ describe('giá, cân nặng, kích thước khi tạo (Documents/21 §5.5)', () 
   const two: VariantDraft = { axes: [axis({ attributeId: 'att-mau', name: 'Màu sắc', values: ['Đen', 'Trắng'] })], excluded: [] };
 
   it('parseFact: giá bỏ dấu nghìn; cân nặng, cạnh chỉ nhận chữ số; chặn số không nguyên dương và quá trần', () => {
-    expect(parseFact('standardPrice', '120.000')).toEqual({ value: 120000 });
-    expect(parseFact('standardPrice', '0').error).toBe('Số nguyên dương');
+    expect(parseFact('targetNetPrice', '120.000')).toEqual({ value: 120000 });
+    expect(parseFact('targetNetPrice', '0').error).toBe('Số nguyên dương');
     expect(parseFact('targetNetPrice', '1.000.000.001').error).toBe('Giá quá lớn');
     expect(parseFact('weightG', ' ')).toEqual({ value: null });
     expect(parseFact('weightG', '250')).toEqual({ value: 250 });
@@ -134,13 +134,13 @@ describe('giá, cân nặng, kích thước khi tạo (Documents/21 §5.5)', () 
     expect(parseFact('weightG', '0,25').error).toBe('Nhập số gam nguyên, vd 250');
     expect(parseFact('weightG', '0').error).toBe('Nhập số nguyên lớn hơn 0');
     expect(parseFact('weightG', '60000').error).toBe('Cân nặng tối đa 50 kg');
-    expect(parseFact('lengthMm', '2001').error).toBe('Chiều dài tối đa 2.000 mm');
-    expect(parseFact('widthMm', '1.000').error).toBe('Nhập số mm nguyên, vd 300');
+    expect(parseFact('lengthMm', '200,1').error).toBe('Chiều dài tối đa 200 cm');
+    expect(parseFact('widthMm', '1.000').error).toBe('Nhập số cm, vd 30 hoặc 12,5');
   });
 
   it('kích thước phải đủ ba cạnh hoặc bỏ trống cả ba', () => {
-    expect(factsOf({ lengthMm: '300' }).errors).toEqual({ widthMm: 'Nhập đủ ba cạnh', heightMm: 'Nhập đủ ba cạnh' });
-    expect(factsOf({ lengthMm: '300', widthMm: '200', heightMm: '20', weightG: '250' })).toEqual({
+    expect(factsOf({ lengthMm: '30' }).errors).toEqual({ widthMm: 'Nhập đủ ba cạnh', heightMm: 'Nhập đủ ba cạnh' });
+    expect(factsOf({ lengthMm: '30', widthMm: '20', heightMm: '2', weightG: '250' })).toEqual({
       facts: { lengthMm: 300, widthMm: 200, heightMm: 20, weightG: 250 },
       errors: {},
     });
@@ -148,8 +148,8 @@ describe('giá, cân nặng, kích thước khi tạo (Documents/21 §5.5)', () 
 
   it('điền một lần chỉ điền ô trống của variant được giữ, không ghi đè', () => {
     const draft = { ...two, excluded: ['trắng'], facts: { 'đen': { weightG: '300' } } };
-    const filled = fillFacts(draft, { weightG: '250', standardPrice: '99000' });
-    expect(filled.facts).toEqual({ 'đen': { weightG: '300', standardPrice: '99000' } });
+    const filled = fillFacts(draft, { weightG: '250', targetNetPrice: '99000' });
+    expect(filled.facts).toEqual({ 'đen': { weightG: '300', targetNetPrice: '99000' } });
   });
 
   it('draftBody gửi số theo từng variant; ô lỗi chặn tạo', () => {

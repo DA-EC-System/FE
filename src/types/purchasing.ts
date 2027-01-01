@@ -398,7 +398,8 @@ export interface VariantFacts {
   minQty: number | null;
 }
 
-export type VariantFactKey = keyof VariantFacts;
+/** Ô sửa được ở bản soạn; `standardPrice` không còn ô nhập (Thành chốt 02/01/2027) */
+export type VariantFactKey = Exclude<keyof VariantFacts, 'standardPrice'>;
 
 /** Không có giá nhập, số lượng: người có `catalog.product.manage` mà không có quyền nhập hàng vẫn mở được */
 export interface ProductDraftSummary {

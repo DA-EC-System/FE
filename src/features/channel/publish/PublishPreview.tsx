@@ -416,7 +416,15 @@ export function PublishPreview({ product, companyId, shops, rows, readyPlatforms
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {!toPublish.length && !busy && fixPlatform ? (
+        {views.length > 0 && views.every((v) => v.onPlatform) ? (
+          <AlertMessage severity="success" className="flex-1">
+            Các SKU này đều đang có trên sàn, không cần đăng lại. Sửa giá, tồn hay nội dung thì làm ở{' '}
+            <Link className="font-medium underline" to={`${ROUTES.company.catalogProduct(companyId, product.id)}?tab=${platforms[0]}`}>
+              trang sản phẩm
+            </Link>
+            .
+          </AlertMessage>
+        ) : !toPublish.length && !busy && fixPlatform ? (
           // Không SKU nào đăng được vì thiếu thông tin sàn: nút chính dẫn về đúng chỗ sửa (FE#458)
           <Button type="button" onClick={() => onFixPlatform(fixPlatform)}>
             Chưa đăng được: bổ sung thông tin {platformLabel(fixPlatform)}

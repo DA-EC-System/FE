@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 're
 import { Check, ChevronsUpDown, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { MoneyInput } from '@/components/common/MoneyInput';
+import { HelpTip } from '@/components/common/HelpTip';
 import { RequiredMark } from '@/components/common/RequiredMark';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { isMeasureField, measureWarning, parseMeasure } from '@/utils/measure';
 import type { Attribute, ProductSettings } from '@/types/catalog';
 import {
   MAX_AXES,
@@ -33,9 +35,8 @@ import {
 import { AxisImagesField } from './AxisImagesField';
 
 const FACT_LABELS: Record<FactKey, string> = {
-  standardPrice: 'Giá chuẩn',
   targetNetPrice: 'Giá muốn thực nhận',
-  weightG: 'Cân nặng',
+  weightG: 'Cân nặng cả gói',
   lengthMm: 'Dài',
   widthMm: 'Rộng',
   heightMm: 'Cao',
@@ -164,14 +165,23 @@ export function VariationEditor({
           <TableHeader>
             <TableRow>
               <TableHead className="w-10" />
-              <TableHead>Variant</TableHead>
+              <TableHead>Biến thể</TableHead>
               <TableHead>SKU dự kiến</TableHead>
               {withFacts && (
                 <>
-                  <TableHead>Giá chuẩn (đ)</TableHead>
-                  <TableHead>Giá muốn thực nhận (đ)</TableHead>
-                  <TableHead>Cân nặng (g)</TableHead>
-                  <TableHead>Dài × rộng × cao gói (mm)</TableHead>
+                  <TableHead>
+                    <span className="inline-flex items-center gap-1">
+                      Giá muốn thực nhận (đ)
+                      <HelpTip topic="Giá muốn thực nhận" content="Số tiền bạn muốn cầm về cho mỗi món sau khi trừ phí và thuế. Commerio cộng phí của từng gian hàng để ra giá niêm yết." />
+                    </span>
+                  </TableHead>
+                  <TableHead>Cân nặng cả gói (g)</TableHead>
+                  <TableHead>
+                    <span className="inline-flex items-center gap-1">
+                      Kích thước gói (cm)
+                      <HelpTip topic="Kích thước gói" content="Ba cạnh của gói hàng sau khi đóng gói, không phải số đo sản phẩm. Sàn dùng cùng cân nặng để tính phí vận chuyển." />
+                    </span>
+                  </TableHead>
                 </>
               )}
             </TableRow>
@@ -227,7 +237,7 @@ export function VariationEditor({
                         onChange={(k, t) => setFact(r.id, k, t)}
                       />
                     ) : (
-                      <TableCell colSpan={4} />
+                      <TableCell colSpan={3} />
                     ))}
                 </TableRow>
               );
@@ -237,7 +247,7 @@ export function VariationEditor({
       </div>
       {rows.length > MAX_ROWS_SHOWN && (
         <p className="text-xs text-muted-foreground">
-          Chỉ hiện {MAX_ROWS_SHOWN} trên {rows.length} variant.
+          Chỉ hiện {MAX_ROWS_SHOWN} trên {rows.length} biến thể.
         </p>
       )}
       <p className="text-xs text-muted-foreground">
@@ -274,25 +284,27 @@ function FactCells({
 }) {
   const cell = (k: FactKey, width: string) => {
     const common = { value: values[k] ?? '', className: 'h-8', 'aria-label': `${FACT_LABELS[k]} ${label}`, 'aria-invalid': Boolean(errors?.[k]) };
+    const measured = isMeasureField(k) ? parseMeasure(k, values[k] ?? '') : null;
+    const warning = measured?.ok && isMeasureField(k) ? measureWarning(k, measured.value) : null;
     return (
       <div key={k} className={width}>
-        {k === 'standardPrice' || k === 'targetNetPrice' ? (
+        {k === 'targetNetPrice' ? (
           <MoneyInput {...common} suffix="" onChange={(text) => onChange(k, text)} />
         ) : (
-          <Input {...common} inputMode="numeric" onChange={(e) => onChange(k, e.target.value)} />
+          <Input {...common} inputMode="decimal" placeholder={k === 'weightG' ? undefined : FACT_LABELS[k]} onChange={(e) => onChange(k, e.target.value)} />
         )}
+        {warning && <p className="mt-0.5 text-xs whitespace-normal text-warning-text">{warning}</p>}
         {errors?.[k] && <p className="mt-0.5 text-xs whitespace-normal text-destructive">{errors[k]}</p>}
       </div>
     );
   };
   return (
     <>
-      <TableCell>{cell('standardPrice', 'w-28')}</TableCell>
-      <TableCell>{cell('targetNetPrice', 'w-28')}</TableCell>
+      <TableCell>{cell('targetNetPrice', 'w-32')}</TableCell>
       <TableCell>{cell('weightG', 'w-20')}</TableCell>
       <TableCell>
         <div className="flex items-start gap-1">
-          {SIDES.map((k) => cell(k, 'w-16'))}
+          {SIDES.map((k) => cell(k, 'w-18'))}
           {after}
         </div>
       </TableCell>
