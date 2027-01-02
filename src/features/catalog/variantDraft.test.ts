@@ -15,6 +15,7 @@ import {
   type AxisDraft,
   type VariantDraft,
   setFactTexts,
+  withTemplateAxes,
 } from './variantDraft';
 
 const attributes = [
@@ -183,5 +184,24 @@ describe('ảnh phân loại khi tạo (Documents/21 §5.5 imageAxis)', () => {
 
   it('không chọn trục gắn ảnh thì không gửi imageAxis', () => {
     expect(draftBody({ ...draft, imageAxisKey: null }, attributes).imageAxis).toBeUndefined();
+  });
+});
+
+describe('withTemplateAxes: mẫu danh mục tải xong', () => {
+  const color = { attributeId: 'c', name: 'Màu sắc' };
+  const size = { attributeId: 's', name: 'Kích cỡ' };
+
+  it('form trống, hoặc nhóm do mẫu trước đặt chưa đụng tới: theo mẫu mới', () => {
+    const first = withTemplateAxes({ axes: [], excluded: [] }, [color]);
+    expect(first.axes.map((a) => a.name)).toEqual(['Màu sắc']);
+    expect(withTemplateAxes(first, [size]).axes.map((a) => a.name)).toEqual(['Kích cỡ']);
+    expect(withTemplateAxes(first, []).axes).toEqual([]);
+  });
+
+  it('người dùng đã tự thêm nhóm, đổi thuộc tính hoặc gõ giá trị: giữ nguyên', () => {
+    const own: VariantDraft = { axes: [{ key: 'axis-1', attributeId: null, name: '', values: [] }], excluded: [] };
+    const changed: VariantDraft = { axes: [{ key: 'tpl-c', attributeId: 's', name: 'Kích cỡ', values: [] }], excluded: [] };
+    const typed: VariantDraft = { axes: [{ key: 'tpl-c', attributeId: 'c', name: 'Màu sắc', values: ['Đen'] }], excluded: [] };
+    for (const draft of [own, changed, typed]) expect(withTemplateAxes(draft, [color])).toBe(draft);
   });
 });

@@ -1,7 +1,8 @@
 import { parseCell, type CellParse } from '@/components/common/editableGrid/cellParse';
 import { parseMeasure } from '@/utils/measure';
 import { parsePrice } from '@/utils/price';
-import type { BulkField, ProductVariant } from '@/types/catalog';
+import type { RowSaveResult } from '@/components/common/EditableGrid';
+import type { BulkField, BulkSaveResult, BulkSaveRow, ProductVariant } from '@/types/catalog';
 
 /**
  * Đọc chữ trong một ô số của SKU (bảng sửa hàng loạt và bảng biến thể, FE#475): giá theo ô giá; cân nặng, cạnh theo
@@ -44,4 +45,22 @@ export const isBulkField = (v: string | null): v is BulkField => v !== null && B
 export interface SkuVersions {
   version: number;
   reorderVersion: number | null | undefined;
+}
+
+export const REORDER_UNKNOWN = 'Chưa đọc được ngưỡng tồn hiện tại, thử lại sau giây lát';
+
+/** Một dòng PATCH /catalog/variants/bulk từ các ô vừa kéo chép, dán; ngưỡng tồn gửi kèm `reorderVersion` */
+export function bulkSaveRow(variantId: string, values: Partial<Record<BulkField, unknown>>, version: SkuVersions): BulkSaveRow {
+  const row: BulkSaveRow = { variantId, version: version.version, ...(values as Partial<Record<BulkField, number | null>>) };
+  if ('minQty' in values) row.reorderVersion = version.reorderVersion;
+  return row;
+}
+
+/** Lỗi cả dòng của PATCH bulk đổi sang lỗi từng ô của bảng */
+export function bulkRowError(failed: BulkSaveResult['failed'][number]): RowSaveResult<SkuVersions> {
+  if (failed.code === 'version_conflict') {
+    return { ok: false, conflict: true, error: 'Người khác vừa sửa SKU này. Bấm Tải lại dòng rồi lưu lại.' };
+  }
+  const named = Object.keys(failed.errors ?? {}).length > 0;
+  return { ok: false, error: named ? 'Chưa lưu vì ô khác cùng dòng đang lỗi' : failed.message, errors: failed.errors };
 }
