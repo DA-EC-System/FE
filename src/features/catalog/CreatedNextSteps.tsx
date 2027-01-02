@@ -8,6 +8,7 @@ import type { ProductDetail } from '@/types/catalog';
 import type { Marketplace, Shop } from '@/types/shop';
 import { platformLabel } from './platformCategory';
 import { usePlatformTab } from './usePlatformTab';
+import { formatQty } from '@/features/purchasing/shared';
 import { shopDisplayName } from '@/features/channel/shopList';
 
 interface CreatedNextStepsProps {
@@ -22,8 +23,23 @@ interface CreatedNextStepsProps {
   /** Bấm "Đăng sản phẩm": trang gỡ `?created=1` rồi mới chuyển sang `publishHref` */
   onPublish: (href: string) => void;
   publishBlocker: string | null;
+  /** null: không có quyền lập đề nghị nhập hàng hoặc tắt phân hệ Nhập hàng, bỏ bước này */
+  restock: RestockStep | null;
   onClose: () => void;
 }
+
+export interface RestockStep {
+  total: number;
+  /** Số SKU chưa có hàng trong kho */
+  empty: number;
+  /** Số SKU đã gõ số lượng trong pop-up nhưng chưa tạo đề nghị */
+  typed: number;
+  created: { number: string; href: string; lines: number; quantity: number } | null;
+  onOpen: () => void;
+}
+
+/** Nút của bước Nhập hàng: pop-up đóng thì focus về đây */
+export const RESTOCK_ACTION_ID = 'created-next-restock';
 
 /**
  * Khung "Đã tạo sản phẩm · Tiếp theo" ngay dưới tiêu đề, lần đầu sau khi tạo (`?created=1`, FE#463): hoàn thiện SKU, bổ
@@ -39,6 +55,7 @@ export function CreatedNextSteps({
   publishHref,
   onPublish,
   publishBlocker,
+  restock,
   onClose,
 }: CreatedNextStepsProps) {
   const incomplete = product.variants.filter((v) => v.businessStatus !== 'archived' && v.readiness === 'incomplete');
@@ -111,6 +128,38 @@ export function CreatedNextSteps({
             <span className="text-muted-foreground">{publishBlocker ?? 'Chưa đăng được.'}</span>
           )}
         </Step>
+        {restock && (
+          <Step n={shops !== null ? 4 : 3} title="Nhập hàng" done={restock.empty === 0 || Boolean(restock.created)}>
+            {restock.created ? (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>
+                  Đã tạo đề nghị {restock.created.number} (Nháp): {restock.created.lines} SKU, {formatQty(restock.created.quantity)} món. Gửi duyệt rồi
+                  đặt hàng với nhà cung cấp.
+                </span>
+                <Button asChild variant="outline" size="sm" className="h-7">
+                  <Link id={RESTOCK_ACTION_ID} to={restock.created.href}>
+                    Mở {restock.created.number}
+                    <ArrowRight aria-hidden />
+                  </Link>
+                </Button>
+              </span>
+            ) : restock.empty === 0 ? (
+              <span className="text-muted-foreground">Mọi SKU đã có hàng trong kho.</span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>
+                  {restock.typed
+                    ? `Đang nhập dở ${restock.typed}/${restock.total} SKU, chưa tạo đề nghị.`
+                    : `${restock.empty}/${restock.total} SKU chưa có hàng trong kho.`}
+                </span>
+                <Button id={RESTOCK_ACTION_ID} type="button" variant="outline" size="sm" className="h-7" onClick={restock.onOpen}>
+                  Nhập hàng
+                  <ArrowRight aria-hidden />
+                </Button>
+              </span>
+            )}
+          </Step>
+        )}
       </ol>
     </section>
   );

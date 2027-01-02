@@ -22,7 +22,7 @@ test.afterAll(async () => {
   await cty?.dispose();
 });
 
-test('tạo sản phẩm: chuyển sang trang sửa, một toast, focus tiêu đề, khung Tiếp theo', async () => {
+test('tạo sản phẩm: chuyển sang trang sửa, một toast, gợi ý nhập hàng, khung Tiếp theo', async () => {
   await page.goto(`/c/${cty.companyId}/catalog/products/new`);
   // Tên tối thiểu 25 ký tự: bộ đếm gắn với ô qua aria-describedby; bấm tạo khi tên ngắn thì lỗi cũng gắn với ô (không dùng role=alert để khỏi đọc lại sau mỗi phím)
   const oTen = page.getByLabel('Tên sản phẩm');
@@ -44,8 +44,13 @@ test('tạo sản phẩm: chuyển sang trang sửa, một toast, focus tiêu đ
   await expect(page).toHaveURL(new RegExp(`/catalog/products/${id}\\?created=1$`));
   const next = page.getByTestId('created-next-steps');
   await expect(next).toBeVisible();
+  // Gợi ý nhập hàng hiện một lần ngay sau khi tạo; Để sau thì còn nút Nhập hàng trong khung, con trỏ về nút đó
+  const nhapHang = page.getByRole('dialog', { name: 'Sản phẩm mới chưa có hàng' });
+  await expect(nhapHang).toBeVisible();
+  await nhapHang.getByRole('button', { name: 'Để sau', exact: true }).click();
+  await expect(nhapHang).toHaveCount(0);
+  await expect(next.getByRole('button', { name: 'Nhập hàng', exact: true })).toBeFocused();
   await expect(next.getByRole('heading', { name: 'Đã tạo sản phẩm · Tiếp theo' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   // Form giữ nguyên instance, tên đã lưu hiện ngay
   await expect(page.getByLabel('Tên sản phẩm')).toHaveValue(tenSanPham);
   // Chỉ một toast, hiện sau khi xong
@@ -56,10 +61,11 @@ test('tạo sản phẩm: chuyển sang trang sửa, một toast, focus tiêu đ
   await expect(next.getByText('Đăng sản phẩm').first()).toBeVisible();
 });
 
-test('F5 thì khung còn nhưng không cuộn, không focus lại tiêu đề; breadcrumb không đọc dấu "/"', async () => {
+test('F5 thì khung còn nhưng không cuộn, không focus lại tiêu đề, không hiện lại gợi ý nhập hàng; breadcrumb không đọc dấu "/"', async () => {
   await page.getByLabel('Tên sản phẩm').focus();
   await page.reload();
   await expect(page.getByTestId('created-next-steps')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByLabel('Tên sản phẩm')).toHaveValue(tenSanPham);
   await expect(page.getByRole('heading', { level: 1 })).not.toBeFocused();
   // Dấu "/" vẽ bằng ::before có alt rỗng: không nằm trong cây truy cập

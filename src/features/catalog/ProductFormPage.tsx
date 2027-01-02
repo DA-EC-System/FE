@@ -51,7 +51,7 @@ import { isRouteMissing, problemCode, problemMessage } from '@/api/problemMessag
 import { conflictCurrent } from '@/features/identity/shared';
 import { useAuth } from '@/hooks/useAuth';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
-import { useCan } from '@/hooks/usePermission';
+import { useCan, useModuleEnabled } from '@/hooks/usePermission';
 import { focusFirstInvalid } from '@/lib/formFocus';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/router/routes';
@@ -61,6 +61,7 @@ import { isMeasureField, measureText, measureWarning, packageText, showMeasure }
 import { priceText } from '@/utils/price';
 import { mainLabel, variantMachine } from '@/lib/machines/product';
 import { MISSING_LABELS, type BulkField, type BulkSaveResult, type ProductDetail, type ProductVariant, type VariantPresence } from '@/types/catalog';
+import type { PurchaseRequest } from '@/types/purchasing';
 import { EditableGrid, type EditableGridApi, type GridColumn, type RowChange, type RowSaveResult, type SaveResult } from '@/components/common/EditableGrid';
 import { ProductImagesField, type ImageItem } from './ProductImagesField';
 import { VariationEditor } from './VariationEditor';
@@ -113,7 +114,9 @@ import { ProductSkuSheet } from './ProductSkuSheet';
 import { VariantImagesCard } from './VariantImagesCard';
 import { activePlatforms, businessSummary, listingsByVariant, sellingShopCount, totalAvailable } from './productOverview';
 import { ProductSpecsCard } from './specs/ProductSpecsCard';
-import { CreatedNextSteps } from './CreatedNextSteps';
+import { CreatedNextSteps, RESTOCK_ACTION_ID } from './CreatedNextSteps';
+import { RestockDialog } from '@/features/purchasing/RestockDialog';
+import { EMPTY_RESTOCK, restockTotals } from '@/features/purchasing/restock';
 import type { ProductCreatedState } from './ProductFormRoute';
 import {
   draftsFromProduct,
@@ -465,12 +468,22 @@ export function ProductFormPage() {
   const justCreated = !isNew && searchParams.get('created') === '1';
   const titleRef = useRef<HTMLHeadingElement>(null);
   const announcedId = useRef<string | null>(null);
+  const canRestock = useModuleEnabled('purchasing') && can(PERMISSIONS.purchaseRequestManage);
+  const [restockOpen, setRestockOpen] = useState(false);
+  const [restockDraft, setRestockDraft] = useState(EMPTY_RESTOCK);
+  const [restockRequest, setRestockRequest] = useState<PurchaseRequest | null>(null);
+  const restockVariants = (product?.variants ?? []).filter((v) => v.businessStatus !== 'archived');
   const arrivedId = navType !== 'POP' ? (location.state as ProductCreatedState | null)?.createdId : undefined;
   useEffect(() => {
     if (!product || arrivedId !== product.id || announcedId.current === product.id) return;
     announcedId.current = product.id;
     window.scrollTo({ top: 0 });
     titleRef.current?.focus({ preventScroll: true });
+    // Vừa tạo tay xong: gợi ý nhập hàng một lần; tải lại trang thì không tự hiện, mở lại từ khung Tiếp theo
+    setRestockDraft(EMPTY_RESTOCK);
+    setRestockRequest(null);
+    setRestockOpen(canRestock);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `canRestock` lấy lúc vừa tới trang
   }, [arrivedId, product]);
   /** Gỡ `?created=1` (thay mục history hiện tại); `tab` kèm theo khi mở tab sàn từ khung, gộp một lần điều hướng */
   const closeCreated = (tabTo?: Marketplace) =>
@@ -1109,7 +1122,41 @@ export function ProductFormPage() {
             publishHref={!blocker ? ROUTES.company.productPublish(companyId, product.id) : null}
             onPublish={publishFromCreated}
             publishBlocker={blocker}
+            restock={
+              canRestock && !archived
+                ? {
+                    total: restockVariants.length,
+                    empty: restockVariants.filter((v) => !((levels.get(v.id)?.onHand ?? 0) > 0)).length,
+                    typed: restockTotals(
+                      restockVariants.map((v) => v.id),
+                      restockDraft,
+                    ).count,
+                    created: restockRequest && {
+                      number: restockRequest.number,
+                      href: ROUTES.company.purchaseRequest(companyId, restockRequest.id),
+                      lines: restockRequest.lines.length,
+                      quantity: restockRequest.lines.reduce((n, l) => n + l.quantity, 0),
+                    },
+                    onOpen: () => setRestockOpen(true),
+                  }
+                : null
+            }
             onClose={() => closeCreated()}
+          />
+        )}
+        {product && canRestock && (
+          <RestockDialog
+            open={restockOpen}
+            productName={product.name}
+            variants={restockVariants}
+            draft={restockDraft}
+            onDraftChange={setRestockDraft}
+            onLater={() => setRestockOpen(false)}
+            onCreated={(request) => {
+              setRestockRequest(request);
+              setRestockOpen(false);
+            }}
+            onCloseFocus={() => document.getElementById(RESTOCK_ACTION_ID)?.focus()}
           />
         )}
 

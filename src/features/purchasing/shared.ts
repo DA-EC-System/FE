@@ -63,7 +63,7 @@ export const CANCEL_DECISION_LABELS: Record<SupplierReturnCancelDecision, string
   write_off: 'Tạo phiếu xuất huỷ',
 };
 
-const MAX_COST = 1_000_000_000;
+export const MAX_COST = 1_000_000_000;
 
 export const supplierSchema = z.object({
   name: z.string().trim().min(1, 'Nhập tên nhà cung cấp').max(150, 'Tối đa 150 ký tự'),
