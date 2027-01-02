@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { AlertMessage } from '@/components/common/AlertMessage';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { codeMessage } from '@/api/problemMessages';
 import { docRefPath } from '@/router/routes';
 import type { OwnedRecord, StateMachine, TransitionOption } from '@/lib/stateMachine';
@@ -53,54 +52,6 @@ export function withApprovalHint<S extends string, A extends string, R extends O
     )
     .map((t) => ({ transition: t, blocked: 'forbidden' }));
   return [...options, ...extra];
-}
-
-/**
- * Dòng chênh khi nhận hàng (`tr.chg` của Test_UI): báo giao khác số còn chờ, hoặc đạt ít hơn báo giao.
- * Dòng chưa giao lần này (báo giao 0) không tính chênh. Trả câu giải thích cho tooltip, không chênh thì null.
- */
-export function receiptDiff(l: {
-  /**
-   * Còn phải nhận lúc đếm; null khi phiếu đã nhập kho, vì BE trả "còn chờ lúc này" đã trừ chính phiếu này (so ra lệch
-   * giả, kiểm người bán KB3 3.7)
-   */
-  outstanding: number | null;
-  announced: number;
-  accepted: number;
-  defectKept: number;
-  returnedOnSpot: number;
-  short: number;
-}): string | null {
-  const parts: string[] = [];
-  if (l.outstanding !== null && l.announced > 0 && l.announced !== l.outstanding) {
-    parts.push(`NCC giao ${l.announced}, còn phải nhận ${l.outstanding}`);
-  }
-  if (l.defectKept > 0) parts.push(`lỗi giữ lại ${l.defectKept}`);
-  if (l.returnedOnSpot > 0) parts.push(`trả lại ngay ${l.returnedOnSpot}`);
-  if (l.short > 0) parts.push(`thiếu ${l.short}`);
-  if (!parts.length) return null;
-  const text = parts.join(', ');
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
-}
-
-/** Nhãn "Lệch" cạnh SKU, rê chuột hoặc Tab tới thì hiện giải thích */
-export function DiffTag({ sku, note }: { sku: string; note: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          tabIndex={0}
-          role="note"
-          aria-label={`Chênh lệch ${sku}: ${note}`}
-          data-testid="receipt-diff"
-          className="ms-2 inline-flex cursor-help items-center rounded bg-warning-soft px-1.5 py-px text-[11px] font-normal whitespace-nowrap text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Lệch
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-64">{note}</TooltipContent>
-    </Tooltip>
-  );
 }
 
 /** Link tới chứng từ gốc hoặc chứng từ sinh tiếp */
