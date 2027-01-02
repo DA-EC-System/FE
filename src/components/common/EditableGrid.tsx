@@ -816,6 +816,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
       const el = cellEl(p)?.querySelector('[data-cell-text]');
       return el && el.scrollWidth > el.clientWidth ? el.textContent : null;
     };
+    // Hộp vẽ trên mọi lớp: hộp thoại khác đang mở đè lên bảng thì không hiện
+    if (document.querySelector('[role="alertdialog"][data-state="open"]')) return null;
     const p = hover && (errorAt(hover) || clipped(hover)) ? hover : focused || editing ? pos : null;
     const row = p && rows[p.row];
     const col = p && columns[p.col];
