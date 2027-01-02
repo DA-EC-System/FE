@@ -59,7 +59,9 @@ export function ReceiptLinesTable({
   };
 
   const rows: Row[] = lines.map((line, i) => ({ i, line, count: counts[i]! }));
-  const grouped = new Set(lines.map((l) => l.productName)).size > 1;
+  // Nhiều sản phẩm mà có sản phẩm nhiều biến thể: gom theo sản phẩm. Còn lại ghi tên sản phẩm ngay dưới SKU
+  const products = new Set(lines.map((l) => l.productName)).size;
+  const grouped = products > 1 && products < lines.length;
 
   const cellError = ({ i, line, count }: Row, columnId: string): string | undefined => {
     if (!editable) return undefined;
@@ -94,7 +96,9 @@ export function ReceiptLinesTable({
           <p className="text-xs text-muted-foreground">
             {line.sku === null
               ? [line.attributesLabel, counting ? 'SKU tạo khi nhập kho' : 'Chưa về hàng'].filter(Boolean).join(' · ')
-              : line.attributesLabel || line.productName}
+              : products > 1 && !grouped
+                ? [line.productName, line.attributesLabel].filter(Boolean).join(' · ')
+                : line.attributesLabel || line.productName}
           </p>
           {rowErrors[i] && (
             <p data-field-error className="mt-1 text-xs text-destructive" role="alert">
