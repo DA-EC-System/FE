@@ -154,6 +154,9 @@ export interface StockDocLine {
   /** Phiếu kiểm kê đầu kỳ: tồn trên sàn để tham khảo khi đếm, nguồn số đếm (Documents/21 mục 18.6.2, FE#468) */
   platformStock?: number | null;
   countSource?: 'manual' | 'platform' | null;
+  /** Phiếu kiểm kê đầu kỳ: ngưỡng tồn đang đặt của SKU và version để đặt lại (không thuộc phiếu, Documents/21 mục 15.2) */
+  minQty?: number | null;
+  reorderVersion?: number;
   /** Kiểm hàng về: số dự kiến (0 là sai mẫu), chia bán lại + hỏng + trả nhà cung cấp = số quét */
   expected?: number;
   resell?: number;
@@ -208,6 +211,16 @@ export interface StockDoc extends StockDocSummary {
   rejectDecision: RejectDecision | null;
   needsDecision: boolean;
 }
+
+/** Ngưỡng tồn gửi kèm lúc ghi sổ phiếu đầu kỳ; `version` là `reorderVersion` của dòng phiếu */
+export interface ThresholdInput {
+  variantId: string;
+  minQty: number | null;
+  version: number;
+}
+
+/** Phiếu đầu kỳ vừa ghi sổ; `thresholdErrors`: SKU chưa lưu được ngưỡng vì vừa bị người khác đổi */
+export type PostedOpeningDoc = StockDoc & { thresholdErrors?: { variantId: string; code: 'version_conflict' }[] };
 
 export interface StockDocListParams {
   page?: number;

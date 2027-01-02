@@ -133,6 +133,7 @@ const MESSAGES: Record<string, string> = {
   reason_required: 'Thao tác này cần ghi lý do.',
   // FE#56, lib/machines/stockDocument.ts
   empty_document: 'Phiếu chưa có dòng nào.',
+  not_opening_stocktake: 'Chỉ phiếu kiểm kho đầu kỳ xác nhận được một bước. Phiếu này cần gửi duyệt.',
   shortage_needs_review: 'Phiếu thiếu hàng nên cần người khác duyệt. Bấm Gửi duyệt (thiếu hàng).',
   no_shortage: 'Phiếu đủ hàng, không cần báo thiếu.',
   stock_insufficient: 'Không đủ hàng ở khu vực này để giảm. Xem lại số trên phiếu.',

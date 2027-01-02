@@ -11,6 +11,7 @@ import type { PageResult } from './types';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   RejectDecision,
+  PostedOpeningDoc,
   ReorderRuleInput,
   StockDetail,
   StockDoc,
@@ -22,6 +23,7 @@ import type {
   StockLevel,
   StockListParams,
   StockListResult,
+  ThresholdInput,
 } from '@/types/inventory';
 
 export const inventoryKeys = {
@@ -112,11 +114,11 @@ export function useSetReorderRule() {
 
 // ---------- Phiếu kho (sơ đồ B3) ----------
 
-export function useStockDocs(params: StockDocListParams) {
+export function useStockDocs(params: StockDocListParams, options: { enabled?: boolean } = {}) {
   const companyId = useCompanyId();
   return useQuery({
     queryKey: inventoryKeys.docs(companyId, params),
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && options.enabled !== false,
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data } = await apiClient.get<PageResult<StockDocSummary>>('/inventory/documents', { params });
@@ -174,6 +176,21 @@ export function useStockDocAction() {
       reason?: string;
     }) => {
       const { data } = await apiClient.post<StockDoc>(`/inventory/documents/${id}/${action}`, body);
+      return data;
+    },
+    onSuccess: saveDoc,
+  });
+}
+
+/**
+ * Ghi sổ phiếu đầu kỳ kèm ngưỡng tồn trong một giao dịch. `confirm`: người được tự duyệt ghi sổ thẳng từ nháp;
+ * `approve`: duyệt phiếu người khác gửi.
+ */
+export function usePostOpeningStock() {
+  const saveDoc = useSaveStockDoc();
+  return useMutation({
+    mutationFn: async ({ id, action, ...body }: { id: string; action: 'confirm' | 'approve'; version: number; thresholds: ThresholdInput[] }) => {
+      const { data } = await apiClient.post<PostedOpeningDoc>(`/inventory/documents/${id}/${action}`, body);
       return data;
     },
     onSuccess: saveDoc,

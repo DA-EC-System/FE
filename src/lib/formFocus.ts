@@ -23,18 +23,15 @@ const visible = (el: HTMLElement) => !el.closest('[hidden]') && (el.checkVisibil
 let timer = 0;
 
 /**
- * Đưa người dùng tới ô lỗi đầu tiên theo thứ tự trên màn hình. Gọi ngay sau khi đặt lỗi: hàm tự chờ React vẽ xong, gọi
- * nhiều lần trong một lượt thì chỉ chạy một lần. Chỉ tìm trong hộp thoại trên cùng nếu đang mở.
- * - Ô lỗi: `aria-invalid="true"`; lỗi không gắn với một ô nhập (ảnh, bảng) thì đặt `data-field-error` ở dòng báo lỗi.
- * - Không có ô nào thì tới thông báo chung của form, đánh dấu `data-form-error`.
+ * Chạy sau khi React vẽ xong và hộp xác nhận (nếu đang đóng) gỡ hẳn: lúc gỡ hộp Radix trả con trỏ về nút đã mở hộp nên
+ * focus sớm hơn sẽ bị giành lại. Gọi nhiều lần trong một lượt thì chỉ lần cuối chạy.
  */
-export function focusFirstInvalid() {
+function afterDialogs(action: (openDialog: HTMLElement | undefined) => void) {
   window.clearTimeout(timer);
   const started = Date.now();
   let waited = false;
   const run = () => {
     const dialogs = [...document.querySelectorAll<HTMLElement>(OPEN_DIALOG)];
-    // Gửi từ hộp xác nhận: chờ hộp đóng hẳn, vì lúc gỡ hộp Radix trả con trỏ về nút đã mở hộp
     if (dialogs.some((d) => d.dataset.state === 'closed') && Date.now() - started < 1000) {
       waited = true;
       timer = window.setTimeout(run, 50);
@@ -45,10 +42,29 @@ export function focusFirstInvalid() {
       timer = window.setTimeout(run, 50);
       return;
     }
-    const root: ParentNode = dialogs.filter((d) => d.dataset.state !== 'closed').at(-1) ?? document;
-    const first = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].find(visible);
-    const el = first(INVALID) ?? first('[data-form-error]');
-    if (el) focusElement(el);
+    action(dialogs.filter((d) => d.dataset.state !== 'closed').at(-1));
   };
   timer = window.setTimeout(run, 0);
+}
+
+/** Đưa con trỏ tới một chỗ không phải lỗi (vd câu báo đã xong) sau khi hộp xác nhận đóng */
+export function focusAfterDialogs(find: () => HTMLElement | null) {
+  afterDialogs(() => find()?.focus());
+}
+
+/**
+ * Đưa người dùng tới ô lỗi đầu tiên theo thứ tự trên màn hình. Gọi ngay sau khi đặt lỗi: hàm tự chờ React vẽ xong, gọi
+ * nhiều lần trong một lượt thì chỉ chạy một lần. Chỉ tìm trong hộp thoại trên cùng nếu đang mở.
+ * - Ô lỗi: `aria-invalid="true"`; lỗi không gắn với một ô nhập (ảnh, bảng) thì đặt `data-field-error` ở dòng báo lỗi.
+ * - Không có ô nào thì tới thông báo chung của form, đánh dấu `data-form-error`.
+ * - `skip`: bộ chọn của ô báo đỏ mà không chặn việc đang làm (vd ngưỡng tồn không bắt buộc).
+ */
+export function focusFirstInvalid({ skip }: { skip?: string } = {}) {
+  afterDialogs((openDialog) => {
+    const root: ParentNode = openDialog ?? document;
+    const first = (selector: string) =>
+      [...root.querySelectorAll<HTMLElement>(selector)].find((el) => visible(el) && !(skip && el.matches(skip)));
+    const el = first(INVALID) ?? first('[data-form-error]');
+    if (el) focusElement(el);
+  });
 }

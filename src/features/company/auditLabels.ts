@@ -45,7 +45,7 @@ const OPERATION_LABELS: Record<string, Record<string, string>> = {
     record_replaced: 'Nhà cung cấp bù hàng',
     record_rejected: 'Nhà cung cấp không nhận',
   },
-  'product.stock_documents': { approve: 'Duyệt và ghi sổ', reject: 'Từ chối' },
+  'product.stock_documents': { approve: 'Duyệt và ghi sổ', confirm: 'Xác nhận tồn đầu kỳ', reject: 'Từ chối' },
   'order.packages': { lose: 'Xác nhận thất lạc', lose_on_unload: 'Dỡ kiện không thấy' },
   'channel.listings': {
     match: 'Liên kết SKU',
@@ -79,7 +79,7 @@ export function auditOperationVariant(row: OperationRow): 'success' | 'destructi
   const op = row.operation;
   if (!op) return AUDIT_ACTION_LABELS[row.action].variant;
   if (/^(lock|reject|revoke|lose|lose_on_unload|no_show|record_rejected)$/.test(op)) return 'destructive';
-  if (/^(unlock|approve|approve_send|approve_mapping|join|accept|post)$/.test(op)) return 'success';
+  if (/^(unlock|approve|approve_send|approve_mapping|confirm|join|accept|post)$/.test(op)) return 'success';
   return 'info';
 }
 

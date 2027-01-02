@@ -1,8 +1,7 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Controller, useFieldArray, useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ArrowLeft, ChevronLeft, ChevronRight, ListRestart, Loader2, Save, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -34,7 +33,6 @@ import {
   useUpdateStockDoc,
 } from '@/api/inventory.api';
 import { getErrorMessage, getProblem } from '@/api/client';
-import { onboardingKey } from '@/api/onboarding.api';
 import { codeMessage, problemMessage } from '@/api/problemMessages';
 import { conflictCurrent } from '@/features/identity/shared';
 import { useAuth } from '@/hooks/useAuth';
@@ -161,9 +159,7 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function RefLink({ companyId, docRef, plain }: { companyId: string; docRef: DocRef; plain?: boolean }) {
-  // Nhúng trong wizard: guard đưa mọi trang khác về /welcome, nên chỉ hiện chữ, không dẫn đi
-  if (plain) return <span>{docRef.type === 'order' ? `Đơn ${docRef.number}` : docRef.number}</span>;
+function RefLink({ companyId, docRef }: { companyId: string; docRef: DocRef }) {
   if (docRef.type === 'stock_document') {
     return (
       <Link className="text-primary underline-offset-4 hover:underline" to={ROUTES.company.inventoryDoc(companyId, docRef.id)}>
@@ -186,19 +182,12 @@ function RefLink({ companyId, docRef, plain }: { companyId: string; docRef: DocR
  * CEO duyệt mới ghi sổ. Kiểm hàng về: hệ thống sinh khi kiện quay về; kho quét và chia bán lại, hỏng,
  * trả nhà cung cấp; không thiếu thì ghi sổ thẳng, có thiếu thì người thứ hai duyệt. Phiếu xuất theo kiện, huỷ bàn giao chỉ xem.
  * `/inventory/documents/new?type=stocktake|write_off|to_quarantine` là phiếu mới.
+ * Trong wizard thiết lập, phiếu đầu kỳ dùng bảng riêng `OpeningStockSheet`.
  */
-interface StockDocPageProps {
-  /**
-   * Nhúng vào wizard thiết lập (bước 7 Tồn đầu kỳ, FE#468): đọc phiếu theo `docId` thay vì URL, không có nút quay lại,
-   * lịch sử và thanh quay về wizard. `intro` hiện trên bảng dòng (ai đếm, ai duyệt; nút mời Nhân viên kho).
-   */
-  embedded?: { docId: string; intro?: ReactNode };
-}
-
-export function StockDocPage({ embedded }: StockDocPageProps = {}) {
+export function StockDocPage() {
   const navigate = useNavigate();
   const params = useParams();
-  const docId = embedded?.docId ?? params.docId ?? '';
+  const docId = params.docId ?? '';
   const [searchParams] = useSearchParams();
   const isNew = docId === 'new';
   const { companyContext } = useAuth();
@@ -210,13 +199,13 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
 
   const docQuery = useStockDoc(isNew ? undefined : docId);
   const doc = docQuery.data;
-  useBreadcrumb(embedded ? null : isNew ? 'Tạo phiếu' : doc?.number);
+  useBreadcrumb(isNew ? 'Tạo phiếu' : doc?.number);
   const requested = searchParams.get('type') as ManualStockDocType | null;
   const type: StockDocType = doc?.type ?? (requested && MANUAL_TYPES.includes(requested) ? requested : 'stocktake');
   const isStocktake = type === 'stocktake';
   // Phiếu kiểm kho đầu kỳ (hệ thống lập khi thiết lập gian hàng, `kind` auto): gom theo sản phẩm, chia trang. Phiếu lập
   // tay tối đa 200 dòng: giữ thứ tự nhập, một trang
-  const isOpening = isStocktake && (Boolean(embedded) || doc?.kind === 'auto');
+  const isOpening = isStocktake && doc?.kind === 'auto';
   const sheetPageSize = isOpening ? SHEET_PAGE_SIZE : Infinity;
   const isInspection = type === 'return_inspection';
   const hasQuantity = type === 'write_off' || type === 'to_quarantine';
@@ -229,7 +218,6 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   const updateMut = useUpdateStockDoc();
   const actionMut = useStockDocAction();
   const decideMut = useDecideStockDoc();
-  const qc = useQueryClient();
   const busy = createMut.isPending || updateMut.isPending || actionMut.isPending || decideMut.isPending;
 
   // Tối đa 200 dòng chỉ khi tạo phiếu tay; phiếu đầu kỳ có thể nhiều dòng hơn, BE kiểm khi sửa
@@ -286,13 +274,9 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     setVersion(latest.version);
   };
 
-  // Nhúng trong wizard: đổi bước là đổi `?step=` trên cùng đường dẫn, cũng phải hỏi trước khi bỏ số chưa lưu
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      !skipBlock.current &&
-      editable &&
-      isDirty &&
-      (currentLocation.pathname !== nextLocation.pathname || (Boolean(embedded) && currentLocation.search !== nextLocation.search)),
+      !skipBlock.current && editable && isDirty && currentLocation.pathname !== nextLocation.pathname,
   );
   useEffect(() => {
     if (!(editable && isDirty)) return;
@@ -537,8 +521,6 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
       const next = await actionMut.mutateAsync({ id: target.id, action, version: target.version, reason });
       load(next);
       toast.success(`${next.number}: ${DOC_STATUS[next.status].label.toLowerCase()}`);
-      // Bước 7 của wizard: gửi duyệt, duyệt, từ chối đổi việc của bước (nút "Tiếp" mở khi ghi sổ, bước sang người khác)
-      if (embedded) void qc.invalidateQueries({ queryKey: onboardingKey(companyId) });
       return true;
     } catch (e) {
       if (action === 'reject') setRejectError(problemMessage(e));
@@ -610,18 +592,10 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
     return (
       <div className="grid justify-items-start gap-4">
         <AlertMessage severity="error">{getErrorMessage(docQuery.error)}</AlertMessage>
-        {embedded ? (
-          // Trong wizard đã ở đúng bước; về danh sách phiếu sẽ bị guard đưa về /welcome, nên chỉ đọc lại phiếu
-          <Button variant="outline" disabled={docQuery.isFetching} onClick={() => void docQuery.refetch()}>
-            <ListRestart />
-            Tải lại phiếu
-          </Button>
-        ) : (
-          <Button variant="outline" onClick={backToList}>
-            <ArrowLeft />
-            Về danh sách phiếu
-          </Button>
-        )}
+        <Button variant="outline" onClick={backToList}>
+          <ArrowLeft />
+          Về danh sách phiếu
+        </Button>
       </div>
     );
   }
@@ -669,31 +643,25 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
   return (
     <div>
       {/* Mở từ hướng dẫn thiết lập: thanh quay lại, ghi sổ xong thì tự về wizard (FE#419) */}
-      {isStocktake && !embedded && (
+      {isStocktake && (
         <WelcomeReturnBar stepKey="opening_stock" finished={doc?.status === 'posted'} className="mb-4" />
       )}
       <PageHeader
         title={title}
-        subtitle={embedded ? undefined : DOC_TYPE_HELP[type]}
+        subtitle={DOC_TYPE_HELP[type]}
         action={
           <div className="flex flex-wrap gap-2">
-            {!embedded && (
-              <Button variant="outline" onClick={backToList}>
-                <ArrowLeft />
-                Quay lại
-              </Button>
-            )}
+            <Button variant="outline" onClick={backToList}>
+              <ArrowLeft />
+              Quay lại
+            </Button>
             {editable && (
               <Button variant="outline" disabled={busy || (!isNew && !isDirty)} onClick={onSave}>
                 <Save />
                 Lưu nháp
               </Button>
             )}
-            {/* Nhúng trong wizard không huỷ phiếu đầu kỳ: huỷ xong bước 7 mất phiếu, phải lập lại ở trang gian hàng */}
-            {(isNew
-              ? options.filter((o) => o.transition.action === 'submit')
-              : options.filter((o) => !(embedded && o.transition.action === 'cancel'))
-            ).map(({ transition: t, blocked }) => (
+            {(isNew ? options.filter((o) => o.transition.action === 'submit') : options).map(({ transition: t, blocked }) => (
               <ActionButton
                 key={t.action}
                 variant={t.action === 'cancel' || t.action === 'reject' ? 'outline' : 'default'}
@@ -767,7 +735,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
               {doc.source && (
                 <>
                   {' · '}
-                  <RefLink companyId={companyId} docRef={doc.source} plain={Boolean(embedded)} />
+                  <RefLink companyId={companyId} docRef={doc.source} />
                 </>
               )}
             </Info>
@@ -780,7 +748,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
               <Info label="Phiếu liên quan">
                 <div className="flex flex-wrap gap-x-3">
                   {doc.followUps.map((f) => (
-                    <RefLink key={f.id} companyId={companyId} docRef={f} plain={Boolean(embedded)} />
+                    <RefLink key={f.id} companyId={companyId} docRef={f} />
                   ))}
                 </div>
               </Info>
@@ -856,7 +824,6 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
             </div>
           )}
 
-          {embedded?.intro}
           {isStocktake && fields.length > 0 && (
             <div className="grid gap-3" data-testid="stocktake-toolbar">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -1183,7 +1150,7 @@ export function StockDocPage({ embedded }: StockDocPageProps = {}) {
         </CardContent>
       </Card>
 
-      {doc && !embedded && doc.statusHistory.length > 0 && (
+      {doc && doc.statusHistory.length > 0 && (
         <Card className="mt-4 py-4">
           <CardHeader>
             <CardTitle className="text-base">Lịch sử</CardTitle>
