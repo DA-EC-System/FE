@@ -76,6 +76,9 @@ const STEP_TEXT: Record<WizardKey, { lead: string; why: string }> = {
   },
 };
 
+/** Bước tự đặt nút ở chân wizard */
+const SLOT_KEYS: readonly WizardKey[] = [...SHOP_SETUP_KEYS, 'opening_stock'];
+
 const PROFILE_FORM_ID = 'wizard-profile-form';
 const FEE_FORM_ID = 'wizard-fee-form';
 
@@ -91,12 +94,17 @@ export function WelcomePage() {
   const onboarding = useOnboarding({ refetchOnWindowFocus: true });
   const [params, setParams] = useSearchParams();
   const [busy, setBusy] = useState(false);
-  // Chân wizard chừa một ô cho nút của bước thiết lập gian hàng (Tiếp, Hoàn tất); `ownsAction` bật khi bước đang giữ nút
+  // Chân wizard chừa một ô cho nút của bước thiết lập gian hàng (Tiếp, Hoàn tất) và bước Tồn đầu kỳ; `ownsAction` bật khi bước đang giữ nút
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [ownsAction, setOwnsAction] = useState(false);
   // Gian hàng vừa thiết lập: hoàn tất xong BE trả các bước gian hàng `ref: null`, wizard vẫn cần id để hiện tiến độ việc nền
   const [lastShopId, setLastShopId] = useState<string | null>(null);
   const home = ROUTES.company.root(companyId);
+  // Vào /welcome không kèm ?step= mà đang ở Tồn đầu kỳ: ghi bước lên URL, để ghi sổ xong vẫn đứng lại xem kết quả
+  const pinStep = onboarding.data && !params.get('step') && resolveView(onboarding.data, null) === 'opening_stock';
+  useEffect(() => {
+    if (pinStep) setParams({ step: 'opening_stock' }, { replace: true });
+  }, [pinStep, setParams]);
 
   if (!companyContext) return null;
   const data = onboarding.data;
@@ -165,9 +173,9 @@ export function WelcomePage() {
             Quay lại
           </Button>
           <span className="ms-auto text-sm text-muted-foreground" data-testid="welcome-why" aria-live="polite">
-            {step && !step.done && !SHOP_SETUP_KEYS.includes(step.key) ? STEP_TEXT[step.key].why : ''}
+            {step && !step.done && !ownsAction && !SHOP_SETUP_KEYS.includes(step.key) ? STEP_TEXT[step.key].why : ''}
           </span>
-          {step && SHOP_SETUP_KEYS.includes(step.key) && <span ref={setSlot} className="contents" />}
+          {step && SLOT_KEYS.includes(step.key) && <span ref={setSlot} className="contents" />}
           {view === 'ready' ? (
             <CompleteButton
               data={data}
@@ -187,7 +195,7 @@ export function WelcomePage() {
               {busy ? 'Đang lưu…' : 'Lưu và tiếp'}
               <ArrowRight />
             </Button>
-          ) : step && SHOP_SETUP_KEYS.includes(step.key) && ownsAction ? null : (
+          ) : step && SLOT_KEYS.includes(step.key) && ownsAction ? null : (
             <Button disabled={!step?.done} onClick={() => step && go(viewAfter(data, step.key))}>
               Tiếp
               <ArrowRight />
@@ -246,6 +254,8 @@ export function WelcomePage() {
                 step={step}
                 companyName={companyContext.companyName}
                 countOnly={steps.every((s) => s.key === 'opening_stock')}
+                slot={slot}
+                onOwnsAction={setOwnsAction}
               />
             )}
           </StepBody>
@@ -294,7 +304,7 @@ function Frame({
         <div className="rounded-xl border bg-card p-5 sm:p-6">{children}</div>
       </main>
       {footer && (
-        <footer className="sticky bottom-0 border-t bg-card">
+        <footer className="sticky bottom-0 z-40 border-t bg-card">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">{footer}</div>
         </footer>
       )}
@@ -315,7 +325,7 @@ function LogoutButton(props: { variant: 'ghost' | 'outline'; size?: 'sm' }) {
 
 function StepBody({ step, total, children }: { step: WizardStep; total: number; children: ReactNode }) {
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid gap-1">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Bước {step.index} trên {total}
@@ -323,7 +333,8 @@ function StepBody({ step, total, children }: { step: WizardStep; total: number; 
         <h1 className="text-xl font-semibold">{step.label}</h1>
         <p className="max-w-prose text-sm text-muted-foreground">{STEP_TEXT[step.key].lead}</p>
       </div>
-      {step.done && (
+      {/* Tồn đầu kỳ ghi sổ rồi không sửa được: bước tự hiện kết quả */}
+      {step.done && step.key !== 'opening_stock' && (
         <AlertMessage severity="success">Bước này đã xong. Bấm Tiếp để sang bước sau, hoặc sửa lại nếu cần.</AlertMessage>
       )}
       {children}

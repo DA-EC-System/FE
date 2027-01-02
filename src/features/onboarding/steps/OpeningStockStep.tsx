@@ -1,35 +1,63 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Info, RotateCcw, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react';
+import { Info, ListRestart, RotateCcw, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react';
+import { AlertMessage } from '@/components/common/AlertMessage';
+import { PageSpinner } from '@/components/common/PageSpinner';
 import { Button } from '@/components/ui/button';
-import { useStockDoc } from '@/api/inventory.api';
+import { useStockDoc, useStockDocs } from '@/api/inventory.api';
 import { onboardingKey } from '@/api/onboarding.api';
 import { useRestartOpeningStocktake, useShops } from '@/api/shops.api';
 import { problemCode, problemMessage } from '@/api/problemMessages';
 import { useCan } from '@/hooks/usePermission';
 import { useAuthStore } from '@/stores/authStore';
 import { PERMISSIONS } from '@/utils/permissions';
-import { StockDocPage } from '@/features/inventory/StockDocPage';
+import { OpeningStockSheet } from '@/features/inventory/OpeningStockSheet';
 import { canRedoStocktake, STOCKTAKE_STATUS_TEXT } from '@/features/channel/shopSchemas';
 import type { WizardStep } from '../wizardState';
 import { InviteWarehouseActions } from './InviteWarehouseButton';
 
 /**
- * Bước 7 Tồn đầu kỳ (design v2.html s7, s7kho; Documents/21 §18.6.2): phiếu kiểm kho đầu kỳ nhúng thẳng trong wizard.
- * `countOnly`: người xem chỉ có bước này (Nhân viên kho được mời, BE lọc bước theo quyền, mục 23) thì hiện câu cho người
- * đếm, không có nút mời. Câu dẫn theo trạng thái phiếu và vai: nháp thì ai đếm, ai duyệt (`canSelfApprove`: CEO hoặc
- * công ty một thành viên); chờ duyệt thì người có quyền duyệt thấy việc duyệt, người khác thấy đang chờ. Phiếu bị từ
- * chối, hoặc đã huỷ (BE thôi trả `ref`) thì lập lại phiếu ngay tại bước (§18.6.11).
+ * Bước 8 Tồn đầu kỳ (Thành duyệt 02/01/2027, design 01-ton-dau-ky.html; Documents/21 §18.6.2): bảng đếm của phiếu kiểm
+ * kho đầu kỳ. CEO hoặc công ty một người tự đếm thì xác nhận một lần là ghi sổ; Nhân viên kho đếm thì gửi CEO duyệt.
+ * `countOnly`: người xem chỉ có bước này (được mời để đếm, BE lọc bước theo quyền, mục 23). Phiếu bị từ chối, hoặc đã huỷ
+ * (BE thôi trả `ref`) thì lập lại phiếu ngay tại bước (§18.6.11). `onOwnsAction`: nút ở chân wizard là của bước này.
  */
-export function OpeningStockStep({ step, companyName, countOnly }: { step: WizardStep; companyName: string; countOnly: boolean }) {
+export function OpeningStockStep({
+  step,
+  companyName,
+  countOnly,
+  slot,
+  onOwnsAction,
+}: {
+  step: WizardStep;
+  companyName: string;
+  countOnly: boolean;
+  slot: HTMLElement | null;
+  onOwnsAction: (owns: boolean) => void;
+}) {
   const canSelfApprove = useAuthStore((s) => Boolean(s.companyContext?.canSelfApprove));
   const can = useCan();
-  const docId = step.ref?.type === 'stock_document' ? step.ref.id : null;
-  // Cùng khoá với StockDocPage nhúng bên dưới nên không gọi thêm
-  const status = useStockDoc(docId ?? undefined).data?.status;
+  const openId = step.ref?.type === 'stock_document' ? step.ref.id : null;
+  // Ghi sổ xong BE thôi trả `ref`: giữ phiếu vừa làm để hiện kết quả; tải lại trang thì tìm phiếu đầu kỳ đã ghi sổ
+  const [lastId, setLastId] = useState(openId);
+  if (openId && openId !== lastId) setLastId(openId);
+  const posted = useStockDocs({ page: 1, pageSize: 20, type: 'stocktake', status: 'posted' }, { enabled: step.done && !openId && !lastId });
+  const foundId = posted.data?.items.find((d) => d.kind === 'auto' && d.lineCount > 0)?.id ?? null;
+  const docId = openId ?? (step.done ? (lastId ?? foundId) : null);
+  const docQuery = useStockDoc(docId ?? undefined);
+  const doc = docQuery.data;
+  const status = doc?.status;
+
+  // Nút Tiếp của wizard chỉ hiện khi đã ghi sổ; người được mời chỉ để đếm thì không còn bước nào để tiếp
+  const owns = doc ? status !== 'posted' || countOnly : Boolean(docId);
+  useEffect(() => {
+    onOwnsAction(owns);
+    return () => onOwnsAction(false);
+  }, [owns, onOwnsAction]);
 
   if (!docId) {
+    if (step.done && posted.isLoading) return <PageSpinner />;
     if (step.done) return <Note icon={<Info className="text-primary" />}>Phiếu kiểm kho đầu kỳ đã ghi sổ.</Note>;
     return (
       <Note icon={<Info className="text-primary" />}>
@@ -44,7 +72,21 @@ export function OpeningStockStep({ step, companyName, countOnly }: { step: Wizar
     );
   }
 
+  if (docQuery.isError) {
+    return (
+      <div className="grid justify-items-start gap-4">
+        <AlertMessage severity="error">{problemMessage(docQuery.error)}</AlertMessage>
+        <Button variant="outline" disabled={docQuery.isFetching} onClick={() => void docQuery.refetch()}>
+          <ListRestart />
+          Tải lại phiếu
+        </Button>
+      </div>
+    );
+  }
+  if (!doc) return <PageSpinner />;
+
   const approver = can(PERMISSIONS.stockDocApprove);
+  const confirms = canSelfApprove && approver && can(PERMISSIONS.stockDocManage);
   let lead: ReactNode;
   if (status === 'rejected' || status === 'cancelled') {
     lead = (
@@ -64,6 +106,7 @@ export function OpeningStockStep({ step, companyName, countOnly }: { step: Wizar
         {approver ? (
           <>
             <b className="font-semibold">Phiếu đã gửi duyệt.</b> Xem số đếm rồi Duyệt để ghi sổ, hoặc Từ chối để đếm lại.
+            {can(PERMISSIONS.reorderManage) && ' Ngưỡng tồn đặt luôn được ở đây.'}
           </>
         ) : (
           <>
@@ -82,34 +125,38 @@ export function OpeningStockStep({ step, companyName, countOnly }: { step: Wizar
   } else {
     lead = (
       <Note icon={<ShieldCheck className="text-primary" />}>
-        {canSelfApprove ? (
-          <>
-            <b className="font-semibold">Bạn đếm và gửi duyệt: bạn là CEO nên tự duyệt được, phiếu ghi là tự duyệt.</b> Nhân viên kho đếm
-            và gửi duyệt: bạn duyệt.
-          </>
-        ) : (
-          <>
-            <b className="font-semibold">Bạn hoặc nhân viên kho đếm và gửi duyệt, CEO duyệt.</b> Người duyệt khác người gửi.
-          </>
-        )}{' '}
-        Tồn kho chỉ đổi khi phiếu được duyệt và ghi sổ.
+        <div className="grid gap-2">
+          <p>
+            {confirms ? (
+              <>
+                <b className="font-semibold">Đếm xong bấm Xác nhận tồn đầu kỳ là ghi sổ ngay, không phải gửi duyệt.</b> Nhân viên kho đếm
+                thì gửi bạn duyệt.
+              </>
+            ) : (
+              <>
+                <b className="font-semibold">Bạn hoặc nhân viên kho đếm và gửi duyệt, CEO duyệt.</b> Người duyệt khác người gửi. Tồn kho chỉ
+                đổi khi phiếu được duyệt và ghi sổ.
+              </>
+            )}
+          </p>
+          <InviteWarehouseActions label="Nhờ người khác đếm?" showRequests />
+        </div>
       </Note>
     );
   }
 
   const intro = (
     <div className="grid gap-3">
-      {!countOnly && status !== 'posted' && (
+      {!countOnly && (status === 'draft' || status === 'pending') && (
         <Note icon={<TriangleAlert className="text-warning" />} tone="warning">
           Trong lúc chờ phiếu ghi sổ, Commerio chưa cập nhật tồn lên sàn và chưa giữ hàng cho đơn. Sàn giữ số đang có.
         </Note>
       )}
       {lead}
-      {!countOnly && status === 'draft' && <InviteWarehouseActions label="Nhờ người khác đếm?" showRequests />}
     </div>
   );
 
-  return <StockDocPage embedded={{ docId, intro }} />;
+  return <OpeningStockSheet doc={doc} intro={intro} slot={slot} countOnly={countOnly} />;
 }
 
 function restartMessage(error: unknown) {
