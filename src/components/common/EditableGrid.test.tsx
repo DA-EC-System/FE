@@ -628,4 +628,13 @@ describe('EditableGrid: mode="form"', () => {
     await user.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(cell('1', 'qty').textContent).toContain('abc'));
   });
+  it('Tab vào bảng tới ô sửa được đầu tiên; dán nhiều cột bỏ qua cột tự tính', async () => {
+    render(<Form />);
+    expect(cell('1', 'qty').tabIndex).toBe(0);
+    expect(cell('1', 'sku').tabIndex).toBe(-1);
+    act(() => cell('1', 'qty').focus());
+    fireEvent.paste(cell('1', 'qty'), { clipboardData: { getData: () => '5\tố màu\n6\trách' } });
+    await waitFor(() => expect(cell('2', 'note').textContent).toBe('rách'));
+    expect(cell('1', 'qty').textContent).toBe('5');
+  });
 });

@@ -225,7 +225,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
 
   const [lockedPref, setLockedPref] = useState(() => readLocked(gridId));
   const locked = !canEdit || (lockedPref && !form);
-  const [active, setActive] = useState<CellPos>({ row: 0, col: 0 });
+  // `mode="form"`: chưa chọn ô nào thì Tab vào bảng tới ô sửa được đầu tiên
+  const [active, setActive] = useState<CellPos | null>(form ? null : { row: 0, col: 0 });
   const [editing, setEditingState] = useState<Editing | null>(null);
   const editingRef = useRef<Editing | null>(null);
   const setEditing = (next: Editing | null) => {
@@ -261,7 +262,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
   // Dữ liệu đổi (đổi trang, lọc) thì giữ ô chọn trong bảng
   const rowCount = rows.length;
   const colCount = columns.length;
-  const pos = { row: Math.min(active.row, Math.max(0, rowCount - 1)), col: Math.min(active.col, Math.max(0, colCount - 1)) };
+  const chosen = active ?? { row: 0, col: Math.max(0, columns.findIndex((c) => c.edit)) };
+  const pos = { row: Math.min(chosen.row, Math.max(0, rowCount - 1)), col: Math.min(chosen.col, Math.max(0, colCount - 1)) };
 
   const readOnlyReason = (row: T, col: GridColumn<T>): boolean | string => (col.edit ? (col.edit.readOnly?.(row) ?? false) : true);
   const statusOf = (rowId: string, columnId: string): CellStatus | undefined => statuses[cellKey(rowId, columnId)];
@@ -548,7 +550,9 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
     const text = locked ? '' : e.clipboardData.getData('text/plain');
     if (!text) return;
     e.preventDefault();
-    const writes = parseClipboard(text).flatMap((line, r) => line.map((raw, c) => ({ row: pos.row + r, col: pos.col + c, raw })));
+    // Bảng trong form: dán nhiều cột thì đi qua các cột sửa được, bỏ cột tự tính nằm giữa
+    const targets = form ? [pos.col, ...columns.flatMap((c, i) => (i > pos.col && c.edit ? [i] : []))] : columns.map((_, i) => pos.col + i);
+    const writes = parseClipboard(text).flatMap((line, r) => line.map((raw, c) => ({ row: pos.row + r, col: targets[c] ?? colCount, raw })));
     writeCells(writes, 'Đã dán');
   };
   useEffect(() => {
@@ -858,7 +862,8 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
       <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2', form && !canEdit && !actions && 'hidden')} data-testid="grid-toolbar">
         {canEdit && form && rowCount > 0 && (
           <span className="text-xs text-muted-foreground">
-            Kéo ô vuông ở góc ô để chép xuống các dòng dưới. Gõ để thay, bấm đúp hoặc F2 để sửa.
+            <span className="pointer-coarse:hidden">Kéo ô vuông ở góc ô để chép xuống các dòng dưới. Gõ để thay, bấm đúp hoặc F2 để sửa.</span>
+            <span className="hidden pointer-coarse:inline">Chạm ô để chọn, chạm lần nữa để sửa. Kéo ô vuông ở góc ô để chép xuống các dòng dưới.</span>
           </span>
         )}
         {canEdit && !form && (
@@ -987,7 +992,7 @@ export function EditableGrid<T, V>(props: EditableGridProps<T, V>) {
                           aria-selected={selected ? true : undefined}
                           title={typeof ro === 'string' ? ro : undefined}
                           onFocus={() => {
-                            if (!isActive) setActive({ row: r, col: c });
+                            if (!isActive || !active) setActive({ row: r, col: c });
                           }}
                           onPointerEnter={form ? () => setHover({ row: r, col: c }) : undefined}
                           onPointerUp={(e) => {
