@@ -117,6 +117,8 @@ test('tạo sản phẩm: kéo giá, Ctrl+D cân nặng, dán một cột chiề
   expect(res.status(), await res.text()).toBe(201);
   productId = ((await res.json()) as { id: string }).id;
   await expect(page.getByTestId('created-next-steps')).toBeVisible();
+  await page.getByRole('dialog', { name: 'Sản phẩm mới chưa có hàng' }).getByRole('button', { name: 'Để sau', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   ids = await page.locator('[role=grid] tbody tr[data-row-id]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-row-id')!));
   expect(ids).toHaveLength(4);
   expect(await cot('targetNetPrice')).toEqual([125000, 125000, 125000, 125000]);
@@ -124,6 +126,52 @@ test('tạo sản phẩm: kéo giá, Ctrl+D cân nặng, dán một cột chiề
   expect(await cot('widthMm')).toEqual([200, 200, 200, 200]);
   expect(await cot('heightMm')).toEqual([25, 25, 25, 25]);
   expect((await cot('weightG')).filter((n) => n === 250)).toHaveLength(2);
+});
+
+test('gợi ý nhập hàng: thêm nhà cung cấp ngay trong hộp, kéo số lượng và giá, bỏ trống một SKU; đề nghị nháp đúng số', async () => {
+  await page.getByTestId('created-next-steps').getByRole('button', { name: 'Nhập hàng', exact: true }).click();
+  const hop = page.getByRole('dialog', { name: 'Sản phẩm mới chưa có hàng' });
+  const cell = (i: number, col: string) => hop.locator(`tr[data-row-id="${ids[i]}"] [data-col-id="${col}"]`);
+  const gocHop = () => hop.locator('[data-fill-handle]');
+
+  // Chưa điền gì: báo đủ các chỗ thiếu, con trỏ về ô đầu tiên
+  await hop.getByRole('button', { name: 'Tạo đề nghị nhập hàng', exact: true }).click();
+  await expect(hop.getByRole('alert')).toContainText('chưa có SKU nào có số lượng');
+  await expect(hop.getByLabel('Tên nhà cung cấp')).toBeFocused();
+  await hop.getByLabel('Tên nhà cung cấp').fill('Xưởng may kéo chép giả');
+  await hop.getByRole('button', { name: 'Lưu nhà cung cấp', exact: true }).click();
+  await expect(hop.getByRole('combobox', { name: /Nhà cung cấp/ })).toContainText('Xưởng may kéo chép giả');
+
+  await suaO(cell(0, 'quantity'), '20');
+  await cell(0, 'quantity').click();
+  await keo(gocHop(), cell(3, 'quantity'));
+  await expect(cell(3, 'quantity')).toContainText('20');
+  await cell(3, 'quantity').click();
+  await page.keyboard.press('Delete');
+  await expect(hop.getByText('Không đưa vào', { exact: true })).toHaveCount(1);
+  await suaO(cell(0, 'unitCost'), '85000');
+  await cell(0, 'unitCost').click();
+  await gocHop().dblclick();
+  await expect(cell(2, 'total')).toContainText('1.700.000');
+
+  // Esc khi đang sửa ô chỉ huỷ ô; Esc lần nữa đóng hộp, số đã gõ còn nguyên
+  await cell(1, 'quantity').dblclick();
+  await page.keyboard.press('Escape');
+  await expect(hop).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(hop).toHaveCount(0);
+  await expect(page.getByText('Đang nhập dở 3/4 SKU, chưa tạo đề nghị.')).toBeVisible();
+  await page.getByTestId('created-next-steps').getByRole('button', { name: 'Nhập hàng', exact: true }).click();
+
+  const post = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/purchasing/requests');
+  await hop.getByRole('button', { name: 'Tạo đề nghị nhập hàng', exact: true }).click();
+  const res = await post;
+  expect(res.status(), await res.text()).toBe(201);
+  const dn = (await res.json()) as { number: string; status: string; lines: { variantId: string; quantity: number; unitCost: number }[] };
+  expect(dn.status).toBe('draft');
+  expect(dn.lines.map((l) => [l.variantId, l.quantity, l.unitCost])).toEqual(ids.slice(0, 3).map((id) => [id, 20, 85000]));
+  await expect(hop).toHaveCount(0);
+  await expect(page.getByRole('link', { name: `Mở ${dn.number}` })).toBeFocused();
 });
 
 test('trang sản phẩm: kéo giá xuống lưu từng dòng, tải lại còn; Ctrl+Z trả số cũ', async () => {
